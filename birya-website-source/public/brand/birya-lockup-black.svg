@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 64" width="1408" height="512"><path fill="#111210" fill-rule="evenodd" d="M11 3L24 15H40L53 3L58 33L43 46L32 60L21 46L6 33ZM18 29L29 34L25 36.6ZM46 29L35 34L39 36.6ZM28.4 49H35.6L32 53.6Z"/><g transform="translate(78 20) scale(1.0)"><defs><clipPath id="c"><rect x="-2" y="0" width="96" height="24"/></clipPath></defs>
+  <g clip-path="url(#c)" fill="none" stroke="#111210" stroke-width="3" stroke-linejoin="miter" stroke-miterlimit="10">
+    <path d="M1.5 0V24M1.5 1.5H8.25A5.25 5.25 0 0 1 8.25 12H1.5M1.5 12H9A5.25 5.25 0 0 1 9 22.5H1.5"/>
+    <path d="M23.5 0V24"/>
+    <path transform="translate(31 0)" d="M1.5 0V24M1.5 1.5H8.25A5.25 5.25 0 0 1 8.25 12H1.5M7.6 12L14.2 25"/>
+    <path transform="translate(52 0)" d="M-0.6 -1.6L7.5 12L15.6 -1.6M7.5 12V24"/>
+    <path transform="translate(73 0)" d="M-0.4 25.5L8 1L16.4 25.5"/>
+  </g></g></svg>

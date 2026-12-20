@@ -1,0 +1,143 @@
+---
+title: "Microsoft Dynamics 365 Business Central: Beyond Traditional ERP Development"
+date: 2026-11-25
+category: ERP Engineering
+excerpt: "Business Central development is no longer about modifying the core. Extensions, events, API pages and background processing make the ERP a platform — if you design for it."
+tags: [Business Central, AL, OData, Integration, ERP]
+---
+
+For a long time, ERP customisation meant changing the system itself: opening standard objects, adding code where it was needed, and accepting that every upgrade would become a merge project. Microsoft Dynamics 365 Business Central broke with that model. Customisation now happens through **extensions** written in AL, layered on top of a standard application that the partner does not modify.
+
+That shift is more than a technical detail. It changes how solutions are designed, how integrations are built and how long a customisation stays maintainable. This article walks through the building blocks and how they fit together in a modern integration.
+
+## AL and the extension model
+
+AL is the language for Business Central development. An extension (an *app*) is a package of AL objects that adds to or reacts to the base application. The main object types are:
+
+- **table** and **tableextension** — new tables, or new fields on standard tables such as Customer.
+- **page** and **pageextension** — user interface, and also API endpoints.
+- **codeunit** — business logic, event subscribers, background jobs.
+- **report**, **query**, **xmlport**, **enum**, **interface** and **permissionset** for the rest.
+
+The rule that makes upgrades clean is simple: you never edit Microsoft's objects. You extend them, or you react to the events they publish.
+
+## Events instead of modification
+
+Business Central exposes a large number of events — on tables, on pages and inside standard business logic. An extension subscribes to the event and runs its own code at that moment. For example, enforcing a VAT number format whenever the field is validated on a customer:
+
+```al
+codeunit 50110 "BIR Customer Rules"
+{
+    [EventSubscriber(ObjectType::Table, Database::Customer, 'OnAfterValidateEvent', 'VAT Registration No.', false, false)]
+    local procedure CheckVatFormat(var Rec: Record Customer; var xRec: Record Customer; CurrFieldNo: Integer)
+    begin
+        if Rec."VAT Registration No." = '' then
+            exit;
+        if (Rec."Country/Region Code" = 'SI') and (StrLen(Rec."VAT Registration No.") <> 10) then
+            Error(InvalidVatErr, Rec."VAT Registration No.");
+    end;
+
+    var
+        InvalidVatErr: Label 'Slovenian VAT registration numbers have the format SI + 8 digits. %1 is not valid.', Comment = '%1 = VAT number';
+}
+```
+
+Standard code keeps running exactly as Microsoft ships it; the extension adds behaviour at a defined point. When the base application is upgraded, the subscriber still attaches to the same event. That is the core of upgrade-safe customisation.
+
+<Callout title="Design tip">
+Before writing a subscriber, check whether a configuration option already solves the requirement. Business Central also has built-in VAT number formats per country. The best extension is often the one you did not need to write.
+</Callout>
+
+## API pages: the ERP as a service
+
+Business Central ships with a standard REST API (v2.0) covering customers, items, sales and purchase documents and more. When an integration needs a shape the standard API does not offer, you publish your own **API page**:
+
+```al
+page 50120 "BIR Project API"
+{
+    PageType = API;
+    APIPublisher = 'birya';
+    APIGroup = 'operations';
+    APIVersion = 'v1.0';
+    EntityName = 'project';
+    EntitySetName = 'projects';
+    SourceTable = Job;
+    DelayedInsert = true;
+    ODataKeyFields = SystemId;
+
+    layout
+    {
+        area(Content)
+        {
+            repeater(Records)
+            {
+                field(id; Rec.SystemId) { Editable = false; }
+                field(number; Rec."No.") { }
+                field(description; Rec.Description) { }
+                field(customerNumber; Rec."Bill-to Customer No.") { }
+                field(status; Rec.Status) { }
+                field(lastModifiedDateTime; Rec.SystemModifiedAt) { Editable = false; }
+            }
+        }
+    }
+}
+```
+
+A few conventions matter. API fields use camelCase. `ODataKeyFields = SystemId` gives each record a stable GUID that survives renumbering. `DelayedInsert` lets the platform collect all fields before inserting the record. And the version in `APIVersion` is a contract: once consumers depend on `v1.0`, breaking changes belong in `v2.0`.
+
+The resulting endpoint follows a predictable pattern:
+
+```http
+GET https://api.businesscentral.dynamics.com/v2.0/{tenantId}/{environment}/api/birya/operations/v1.0/companies({companyId})/projects?$filter=status eq 'Open'&$select=number,description&$top=50
+Authorization: Bearer {access_token}
+```
+
+## OData v4 in practice
+
+Business Central APIs speak OData v4, which gives consumers a consistent query language: `$filter`, `$select`, `$expand`, `$orderby`, `$top` and `$skip`. Two features deserve special attention in integrations.
+
+**Paging.** Large result sets are returned in pages with an `@odata.nextLink`. A client must follow it until it disappears, rather than assuming the first response is complete.
+
+**Concurrency.** Every record carries an `@odata.etag`. To update, the client sends a `PATCH` with an `If-Match` header containing that ETag. If someone changed the record in between, the server rejects the update instead of silently overwriting their work.
+
+## Integration architecture: stage, validate, process
+
+The most robust pattern for inbound data is not to write directly into master tables. Instead:
+
+<FlowDiagram steps={["External system", "API page", "Staging table", "Validation", "Job Queue", "Business records"]} highlight={[2, 4]} caption="Inbound integration with a staging layer and asynchronous processing." />
+
+1. **Staging tables** receive the payload exactly as sent, with a status, timestamps and room for an error message. The sender gets an immediate acknowledgement.
+2. **Validation** applies business rules — required fields, formats, duplicates, references — and records a readable error for every failure.
+3. **The Job Queue** processes pending records in the background. A Job Queue Entry runs a codeunit on a schedule or on demand, in its own session, so users are never blocked and long runs do not time out the API call.
+
+Processing each record in isolation is important. Calling a codeunit with `if Codeunit.Run(...) then` catches errors per record, and a `Commit()` after each record keeps transactions small. One bad record ends up in the staging table with status *Error*; the other 499 are imported.
+
+```al
+if ImportCustomer.Run(Staging) then
+    Staging.Status := Staging.Status::Imported
+else begin
+    Staging.Status := Staging.Status::Error;
+    Staging."Error Message" := CopyStr(GetLastErrorText(), 1, MaxStrLen(Staging."Error Message"));
+end;
+Staging.Modify();
+Commit();
+```
+
+This pattern turns integration failures from invisible problems into a worklist: users can see what failed, correct it in the staging record and re-queue it without asking the sender to resend.
+
+## Modern ERP customisation
+
+Beyond objects and APIs, mature Business Central development looks like any other modern software practice:
+
+- **Source control and pipelines.** Extensions live in Git, with automated builds and tests (Azure DevOps or GitHub, often with Microsoft's AL-Go templates).
+- **Automated tests.** AL has a test framework; test codeunits protect business rules when the base application or the extension changes.
+- **Telemetry.** Business Central can emit telemetry to Azure Application Insights, which makes long-running jobs and failing integrations observable.
+- **Per-tenant extensions versus AppSource apps.** Customer-specific logic and reusable products follow different release and validation paths — decide early which one you are building.
+
+## Conclusion
+
+Business Central rewards developers who treat it as a platform rather than a codebase to patch. Extensions keep upgrades clean, events provide precise hooks, API pages turn the ERP into a service, and staging plus the Job Queue make integrations resilient and transparent.
+
+The result is an ERP that can participate in a wider architecture — receiving data from external platforms, serving analytics, and increasingly acting as a governed source of tools for AI assistants — without losing the stability that makes it a system of record.
+
+*See the [Intelligent ERP Integration Framework](/work/intelligent-erp-integration-framework) case study for an interactive version of the staging pattern.*

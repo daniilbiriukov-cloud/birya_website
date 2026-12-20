@@ -1,0 +1,148 @@
+---
+title: "Connecting the Enterprise: Why APIs Are the Foundation of Modern Business"
+date: 2026-10-13
+category: Integration
+excerpt: "Every modern business runs on several platforms that must agree on the same customers, people and numbers. APIs are how they agree — if the integration is engineered for failure, not just for the happy path."
+tags: [APIs, Integration, OAuth 2.0, Webhooks, ERP]
+---
+
+A mid-sized company today might run a CRM for sales, an ERP for operations and finance, an HRIS for people, a separate payroll provider, a few industry tools and a growing number of SaaS applications. Each is good at its job. None is useful in isolation. The customer won in the CRM must exist in the ERP; the new hire in the HRIS must appear in payroll and as a resource on projects; the exchange rate must be the same everywhere.
+
+APIs are how these systems agree. This article covers the fundamentals — REST, JSON, authentication, webhooks — and then the part that decides whether integrations survive contact with reality: consistency, error handling and architecture.
+
+## REST in one page
+
+Most business APIs today follow REST conventions over HTTP:
+
+- **Resources** have addresses: `/customers`, `/customers/10000`, `/salesOrders`.
+- **Methods** express intent: `GET` reads, `POST` creates, `PATCH` updates part of a resource, `PUT` replaces, `DELETE` removes.
+- **Status codes** carry outcome: `2xx` success, `4xx` the client sent something wrong, `5xx` the server failed.
+- **Statelessness**: each request carries everything needed to process it, including credentials.
+
+Some platforms add a query standard on top. Microsoft Dynamics 365 Business Central, for example, uses OData v4, so consumers can filter, select and page in a consistent way: `/salesOrders?$filter=status eq 'Open'&$top=50`.
+
+## JSON and the contract
+
+JSON is the lingua franca of APIs. The important part is not the syntax but the **contract**: which fields exist, their types, which are required, and what they mean.
+
+```json
+{
+  "externalId": "CRM-ACC-48211",
+  "name": "Example Enterprise",
+  "vatRegistrationNo": "SI12345678",
+  "country": "SI",
+  "currency": "EUR",
+  "paymentTermsDays": 30
+}
+```
+
+Write contracts down (JSON Schema or OpenAPI), validate incoming payloads against them, and version them. Adding an optional field is usually safe; renaming or removing one is a breaking change that deserves a new version.
+
+## Authentication: who is calling?
+
+For service-to-service integration, the standard pattern is the **OAuth 2.0 client credentials** flow. The integration has its own identity (an app registration), exchanges its credentials for a short-lived access token, and sends that token with each request.
+
+With Microsoft Entra ID and Business Central, requesting a token looks like this:
+
+```python
+import httpx
+
+def get_token(tenant_id: str, client_id: str, client_secret: str) -> str:
+    r = httpx.post(
+        f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token",
+        data={
+            "grant_type": "client_credentials",
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "scope": "https://api.businesscentral.dynamics.com/.default",
+        },
+        timeout=15,
+    )
+    r.raise_for_status()
+    return r.json()["access_token"]
+```
+
+Three practices matter more than the code: keep secrets in a vault, not in configuration files; grant each integration the **minimum permissions** it needs; and cache tokens until shortly before they expire rather than requesting a new one per call.
+
+When an integration acts on behalf of a user — for example, an assistant that must respect what that user is allowed to see — use a delegated flow (authorisation code with PKCE) instead.
+
+## Webhooks: stop polling, start listening
+
+Polling asks "has anything changed?" every few minutes. It is simple but wasteful and slow. **Webhooks** reverse the direction: the source system calls your endpoint when something happens.
+
+Business Central supports webhook subscriptions on its APIs. A subscriber registers a notification URL for a resource; Business Central first performs a handshake by calling that URL with a `validationToken` query parameter, which the endpoint must echo back promptly. Subscriptions expire after a few days and must be renewed. Notifications tell you *what* changed; you then fetch the current state through the API.
+
+```typescript
+// app/api/webhooks/bc/route.ts
+export async function POST(req: Request) {
+  const token = new URL(req.url).searchParams.get("validationToken");
+  if (token) {
+    // Subscription handshake: echo the token as plain text.
+    return new Response(token, { status: 200, headers: { "Content-Type": "text/plain" } });
+  }
+  const { value } = (await req.json()) as { value: Array<{ resource: string; changeType: string }> };
+  for (const n of value) await queue.publish("bc.changes", n); // process asynchronously
+  return new Response(null, { status: 202 });
+}
+```
+
+Whatever the platform, robust webhook receivers follow the same rules: verify the sender (signature, shared secret or client state), acknowledge quickly, process asynchronously, and expect the same event more than once.
+
+## Data consistency
+
+Distributed systems do not share a transaction. Consistency has to be designed:
+
+- **One system of record per entity.** Decide that the HRIS owns people, the ERP owns customers once created, the CRM owns opportunities. Other systems hold copies.
+- **Stable external identifiers.** Store the source system's ID on the target record, so updates match the right row and duplicates can be detected.
+- **Idempotency.** Processing the same message twice must not create two records. Use the event ID or an idempotency key, and upsert by external ID.
+- **Optimistic concurrency.** Use ETags with `If-Match` when updating, so you never overwrite a change you have not seen.
+- **Accept eventual consistency.** Systems will briefly disagree. Design processes so that a few seconds — or minutes — of lag is harmless.
+
+## Error handling that assumes failure
+
+Every integration will meet timeouts, throttling, expired tokens and malformed data. The difference between fragile and robust integration is how it responds.
+
+<FlowDiagram steps={["Call API", "Classify error", "Retry with backoff", "Dead-letter", "Alert & replay"]} highlight={[2, 3]} caption="Transient failures are retried; permanent failures are parked visibly, never dropped." />
+
+- **Classify errors.** `400` and `422` usually mean the data is wrong — retrying will not help; route to a person. `401` may mean an expired token — refresh once. `429` and `5xx` are often transient.
+- **Retry with exponential backoff and jitter**, and honour the `Retry-After` header when the server sends one.
+- **Dead-letter what cannot be delivered** — with the payload, the error and a correlation ID — so it can be fixed and replayed.
+- **Alert on trends**, not single failures: a growing dead-letter queue or rising latency matters more than one timeout.
+
+```python
+import random, time
+import httpx
+
+RETRYABLE = {429, 500, 502, 503, 504}
+
+def get_with_retry(client: httpx.Client, url: str, attempts: int = 5) -> httpx.Response:
+    for attempt in range(1, attempts + 1):
+        r = client.get(url)
+        if r.status_code not in RETRYABLE:
+            r.raise_for_status()
+            return r
+        wait = float(r.headers.get("Retry-After", 2 ** attempt)) + random.uniform(0, 0.5)
+        time.sleep(min(wait, 60))
+    raise RuntimeError(f"giving up after {attempts} attempts: {url}")
+```
+
+## Scalable integration architecture
+
+Point-to-point integrations are quick to build and expensive to own. With five systems, fully connected point-to-point means up to ten bidirectional links, each with its own mapping, credentials and failure modes.
+
+A **central integration layer** — whether an integration platform, a message broker with mapping services, or a well-structured set of functions — changes the shape:
+
+- Each system connects once, to the layer.
+- Messages use **canonical contracts**, so replacing a CRM means rewriting one mapper.
+- **Queues decouple** producers from consumers, absorbing spikes and outages.
+- **Observability is built in**: correlation IDs follow a business event across every hop, and delivery status is visible in one place.
+
+This does not require heavyweight technology. It requires the discipline to treat integration as a product with contracts, monitoring and ownership — not as a set of scripts.
+
+## Conclusion
+
+APIs are the connective tissue of the modern enterprise. The basics — REST, JSON, OAuth 2.0, webhooks — are well understood. What separates integrations that quietly work for years from those that generate weekly incidents is engineering for the unhappy path: idempotency, clear ownership of data, classified errors, retries, dead-letters and monitoring someone actually reads.
+
+Get that foundation right, and every future initiative — analytics, automation, AI agents — inherits connected, consistent, trustworthy data.
+
+*Explore the [Connected Enterprise Ecosystem](/work/connected-enterprise-ecosystem) case study and the [API Architecture Visualizer](/lab/api-architecture-visualizer) to see these patterns in motion.*

@@ -1,0 +1,134 @@
+---
+title: "Why AI Agents Need More Than an LLM: The Enterprise Integration Layer"
+date: 2026-12-09
+category: AI Agents
+excerpt: "A language model can interpret a request. It cannot, by itself, safely act inside an enterprise. The difference between a chatbot and a useful agent is almost entirely integration engineering."
+tags: [AI agents, MCP, Integration, Governance, ERP]
+---
+
+Most conversations about AI agents start with the model: which one, how large, how clever. In enterprise settings that is rarely the deciding question. A capable language model is now the easy part. What decides whether an agent is useful — and safe — is everything around it: the tools it can call, the data those tools expose, the identity it acts under, and the controls that keep a person in charge of consequential decisions.
+
+This article looks at that surrounding layer. It is less glamorous than the model, but it is where most of the engineering effort in a real agent goes.
+
+## Chatbots and agents are different things
+
+A chatbot produces text. You ask a question, it answers from what it learned during training or from documents placed in its context. Its output is a message for a human to read.
+
+An agent operates in a loop. It receives a goal, decides on an action, performs that action through a tool, observes the result and decides what to do next — until the goal is reached or it stops and asks for help. Its output is not just text; it is a sequence of actions with effects in other systems.
+
+That difference changes the risk profile completely. A chatbot that is wrong produces a wrong paragraph. An agent that is wrong can create a wrong order, email the wrong customer or expose data to the wrong person. So the question shifts from "is the model smart enough?" to "what is the agent allowed to do, and how do we know what it did?"
+
+<FlowDiagram steps={["Goal", "Decide", "Call tool", "Observe result", "Answer or ask"]} highlight={[2]} caption="The agent loop. Every useful action happens through a tool the application controls." />
+
+## Tool calling: the model asks, the application acts
+
+Modern models support tool calling. The application describes the tools available — each with a name, a description and a JSON Schema for its arguments — and the model can respond with a structured request to call one of them. The model never executes anything itself. The application receives the request, validates it, runs the tool, and passes the result back.
+
+A tool definition is small, but every word of it matters:
+
+```json
+{
+  "name": "get_sales_orders",
+  "description": "Latest sales orders for one customer, newest first. Read-only.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "customer_number": { "type": "string", "description": "Business Central customer No." },
+      "top": { "type": "integer", "minimum": 1, "maximum": 20, "default": 5 }
+    },
+    "required": ["customer_number"]
+  }
+}
+```
+
+The description steers the model towards the right tool. The schema constrains what it can ask for. And the word *read-only* is not decoration — it states a contract that the implementation must enforce.
+
+Two design principles follow. First, **prefer narrow tools over broad ones**. A tool called `get_sales_orders` with a validated customer number is far easier to secure and test than a tool called `run_query` that accepts arbitrary SQL. Second, **treat tool arguments as untrusted input**. The model is generating them from a conversation that may contain anything. Validate types, ranges and formats before they reach a database filter or an API.
+
+## MCP: a standard socket for tools
+
+Until recently every agent framework had its own way of defining tools, so each integration had to be rebuilt for each assistant. The Model Context Protocol (MCP) addresses that. It is an open protocol, introduced by Anthropic in late 2024, that standardises how applications expose tools and context to language models.
+
+The architecture has three roles:
+
+- **Host** — the application the user interacts with: a chat client, an IDE, or an assistant embedded in a business application.
+- **Client** — a connector inside the host that maintains a dedicated session with one server.
+- **Server** — a program that exposes capabilities: *tools* the model can call, *resources* it can read and *prompts* that package common tasks.
+
+Messages are exchanged as JSON-RPC 2.0, over standard input/output for local servers or over HTTP for remote ones. For enterprise integration, the important point is the separation of concerns: the MCP server holds credentials and business logic; the model only sees tool definitions and results.
+
+With the official Python SDK, a tool is a typed function:
+
+```python
+from mcp.server.fastmcp import FastMCP
+
+mcp = FastMCP("business-central")
+
+@mcp.tool()
+async def get_item_availability(item_number: str) -> dict:
+    """Inventory, reserved and available quantity for one item. Read-only."""
+    if not item_number.isalnum():
+        raise ValueError("item_number must be alphanumeric")
+    item = await bc.get_item(item_number)          # wraps the ERP API
+    reserved = await bc.get_reserved_quantity(item_number)
+    return {
+        "item": item["number"],
+        "inventory": item["inventory"],
+        "reserved": reserved,
+        "available": item["inventory"] - reserved,
+    }
+
+if __name__ == "__main__":
+    mcp.run()
+```
+
+Because MCP is a protocol rather than a framework, the same server can serve several assistants. You build the integration once and govern it in one place.
+
+## Enterprise permissions: whose authority is the agent using?
+
+The most important question in agent design is identity. When the agent calls the ERP, it does so as *someone*. There are two common patterns:
+
+1. **A service identity** — the MCP server authenticates as an application with its own, tightly scoped permissions. Simple to operate, but every user of the agent effectively shares those permissions.
+2. **Delegated user identity** — the server acts on behalf of the signed-in user, so the agent can never see more than that user could see in the ERP directly.
+
+For read-only reporting tools against non-sensitive data, a service identity with a minimal role can be acceptable. For anything involving personal data, financials or write access, delegation is usually the right default. In both cases, apply least privilege literally: separate identities for read and write tools, permissions scoped to the specific company or environment, and no tool that can reach further than its description says.
+
+## Security and governance
+
+Agents introduce a new class of risk: instructions can arrive through data. A customer note, an email body or a document returned by a tool may contain text that looks like an instruction to the model. This is known as prompt injection, and the reliable defence is architectural rather than clever prompting:
+
+- Content returned by tools is **data**, never authority. It must not be able to widen permissions or trigger write actions on its own.
+- **Write actions require explicit confirmation** from the human user, shown in plain language before anything happens.
+- Every tool call is **logged** with its arguments, result size, identity and timestamp, so behaviour can be audited and reproduced.
+- Rate limits and quotas prevent a confused loop from hammering a production system.
+
+Governance also means evaluation. Before an agent goes live, build a set of realistic questions with known correct tool calls and answers, and measure the agent against it whenever the model, prompts or tools change.
+
+<Callout title="A useful rule of thumb">
+If you would not give a new employee unsupervised access to a function on their first day, do not give it to an agent either. Start with read-only tools, add write tools behind approval, and widen scope only with evidence.
+</Callout>
+
+## Human oversight is a design feature
+
+Human-in-the-loop is often described as a temporary crutch until models improve. In enterprise processes it is better understood as a permanent design feature. Some decisions carry accountability that belongs to a person: approving a payment, changing a supplier's bank details, sending a commitment to a customer.
+
+Good oversight is specific. The agent prepares the action, explains what it will do and why, and waits. The person approves, edits or rejects — and that decision is recorded. The agent saves the person the clicks and the searching; the person keeps the judgement.
+
+## Real-world ERP applications
+
+Within an ERP landscape, the integration layer makes a range of practical use cases possible without exotic technology:
+
+- **Look-ups in natural language** — latest orders for a customer, stock availability, overdue balances — answered through standard APIs instead of five screens and a filter.
+- **Drafting documents** — preparing sales quotes or purchase requests as drafts that a person reviews and releases.
+- **Exception triage** — summarising why a batch of imports failed and grouping errors by cause.
+- **Reporting assistance** — answering questions over a governed semantic model rather than raw tables.
+
+None of these requires the model to be trusted with broad access. Each requires a small set of well-designed tools, a clear identity model and an audit trail.
+
+## Conclusion
+
+The language model is the most visible part of an AI agent and the least specific to your business. The parts that make an agent valuable — tools that encode your processes, permissions that mirror your organisation, oversight that matches your accountability — are integration engineering. Protocols like MCP make that layer more reusable, but they do not remove the need to design it carefully.
+
+The practical path is incremental: start with read-only tools for a well-defined question, measure accuracy, add approval-gated actions, and expand from evidence. That is slower than a demo. It is also how agents end up in production rather than in a slide deck.
+
+*The ERP assistant in [Selected Work](/work/ai-erp-assistant) and the [Agent Playground](/lab/ai-agent-playground) in BIRYA LAB illustrate these patterns with simulated data.*

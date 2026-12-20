@@ -1,0 +1,141 @@
+---
+title: "From Fragmented Data to Executive Intelligence"
+date: 2026-11-10
+category: Business Intelligence
+excerpt: "Executive dashboards rarely fail because of the visuals. They fail because definitions, grain and ownership were never agreed. A practical path from scattered extracts to a governed analytical model."
+tags: [Power BI, DAX, Power Query, Data modelling, Governance]
+---
+
+Ask three departments for the current headcount and you may get three different numbers. None of them is necessarily wrong. HR counts active contracts on the last day of the month. Finance counts full-time equivalents on payroll. Operations counts people assigned to projects. Each number answers a different question — but on an executive slide they look like a contradiction.
+
+This is the real problem behind most reporting frustration. It is rarely the dashboard. It is fragmented data with unagreed definitions. This article describes a practical way from that situation to executive intelligence people trust.
+
+## Why organisations end up with fragmented data
+
+Fragmentation is a natural result of how businesses grow:
+
+- **Different systems of record.** HRIS, ERP, CRM and payroll each own part of the truth, with their own identifiers and update cycles.
+- **Different grain.** One source stores events (a hire, a transfer), another stores monthly snapshots, a third stores annual plans.
+- **Different timing.** A leaver entered on the 3rd of the next month changes last month's number after it was reported.
+- **Spreadsheet bridges.** Someone builds a mapping in Excel to connect two systems. It works, becomes critical, and is never documented.
+
+None of this is solved by a better chart. It is solved by modelling.
+
+## Start with decisions, not data
+
+Before touching a single table, list the decisions the leadership team actually makes, and the questions behind them. *Are we growing in the right places? Are we losing people we cannot afford to lose? Is the development investment reaching everyone?*
+
+Each question becomes one or more KPIs, and each KPI gets a definition card:
+
+| Element | Example: Attrition rate (rolling 12 months) |
+| --- | --- |
+| Formula | Leavers in last 12 months ÷ average headcount over the same 12 months |
+| Grain | Monthly, by country and organisation |
+| Includes | Voluntary and involuntary leavers; excludes internal transfers |
+| Source | HRIS movements; monthly workforce snapshot |
+| Owner | HR analytics |
+| Refresh | Monthly, after payroll close |
+
+The card is boring on purpose. It is the contract that ends the "which number is right" conversation.
+
+## Data modelling: the star schema
+
+For analytical workloads, especially in Power BI, the star schema remains the most reliable structure. **Fact tables** hold measurable events or snapshots at a declared grain. **Dimension tables** describe them: date, country, organisation, grade.
+
+<FlowDiagram steps={["Date", "Country", "Organisation", "Workforce snapshot (fact)", "Movements (fact)"]} highlight={[3, 4]} caption="Two fact tables share conformed dimensions, so every measure slices the same way." />
+
+A few rules prevent most modelling problems:
+
+- **Declare the grain of every fact.** "One row per employee per month-end" is a grain. "Employee data" is not.
+- **Use conformed dimensions.** If both facts relate to the same Country table, every visual filters consistently.
+- **Keep relationships one-to-many and single-direction** unless there is a specific, understood reason not to.
+- **Use a proper date table** marked as such, so time intelligence works predictably.
+
+## ETL, ELT and where transformation belongs
+
+Classic ETL transforms data before loading it into the warehouse. ELT loads raw data first and transforms it inside the analytical platform. In practice, most modern stacks combine both: raw data is landed unchanged for traceability, then transformed in layers.
+
+The principle that matters more than the acronym: **transform once, upstream, and reuse**. If every report re-implements the same country mapping, they will drift apart.
+
+## Power Query: conforming the data
+
+Power Query (the M language) is where many Power BI models do their preparation — typing, cleaning, mapping and combining sources. A small example that types a monthly snapshot and maps source country codes to a reference table:
+
+```powerquery
+let
+    Source = Sql.Database("analytics-sql", "hr_stage"),
+    Snapshot = Source{[Schema = "stg", Item = "employee_month"]}[Data],
+    Typed = Table.TransformColumnTypes(Snapshot, {
+        {"snapshot_date", type date}, {"fte", type number}, {"hire_date", type date}
+    }),
+    Mapped = Table.NestedJoin(Typed, {"country_code"}, CountryMap, {"source_code"}, "map", JoinKind.LeftOuter),
+    Expanded = Table.ExpandTableColumn(Mapped, "map", {"country_key"}),
+    Unmapped = Table.SelectRows(Expanded, each [country_key] = null),
+    Valid = Table.SelectRows(Expanded, each [country_key] <> null)
+in
+    Valid
+```
+
+Two details are worth copying. Unmapped rows are kept visible (here as a separate step that can feed a review table) instead of disappearing. And when the source is a database, steps like filters and joins can often **fold** back into SQL, so the work happens at the source rather than in memory.
+
+## DAX: definitions as measures
+
+In Power BI, KPI logic belongs in **measures**, not in calculated columns or in visuals. Measures are evaluated in the filter context of each visual, so one definition serves every slice.
+
+```dax
+Headcount =
+CALCULATE (
+    DISTINCTCOUNT ( Workforce[EmployeeID] ),
+    LASTDATE ( Workforce[SnapshotDate] ),
+    Workforce[IsActive] = TRUE ()
+)
+
+Women Share =
+DIVIDE (
+    CALCULATE ( [Headcount], Workforce[Gender] = "Female" ),
+    [Headcount]
+)
+
+Total FTE =
+CALCULATE (
+    SUM ( Workforce[FTE] ),
+    LASTDATE ( Workforce[SnapshotDate] ),
+    Workforce[IsActive] = TRUE ()
+)
+
+Learning Hours per FTE =
+DIVIDE ( SUM ( Learning[Hours] ), [Total FTE] )
+```
+
+Name measures as the business does, add descriptions in the model, and organise them in display folders. A business user reading the field list should recognise the KPI cards from the definition workshop.
+
+## Power BI architecture for executives
+
+A sustainable setup separates concerns:
+
+- **A shared semantic model** (sometimes called a golden dataset) holds the star schema and governed measures, and is certified.
+- **Thin reports** connect to it. They contain visuals and layout, but no private logic.
+- **Row-level security** in the model lets the same report serve the group leadership and each country manager with the right scope.
+- **Workspaces and deployment pipelines** separate development, test and production.
+
+This architecture is what allows a dashboard to stay correct after the analyst who built it moves on.
+
+## Designing the executive view
+
+Executives have little time and high stakes. Good executive dashboards share a few traits:
+
+1. **One question per page.** Workforce size, retention, diversity, development — each with its own focused view.
+2. **KPI, comparison, trend.** A number alone means little; show it against the prior period or target, and show how it moved.
+3. **Consistent filters.** Country and period work identically everywhere.
+4. **Drill to explanation.** Every headline number can be traced down to the country, the organisation and, where appropriate, the movements behind it.
+5. **Visible definitions.** A short definition line under each chart prevents misreading.
+
+## Governance: keeping it trustworthy
+
+Governance sounds bureaucratic, but in analytics it comes down to a handful of practices: every dataset and KPI has a named owner; refresh failures alert someone; data-quality checks run before publishing; sensitive data is protected by role; and changes to definitions are versioned and communicated. Without these, even a beautiful dashboard loses credibility after its first unexplained discrepancy.
+
+## Conclusion
+
+Executive intelligence is built from the bottom up: agreed definitions, a clear model, transformation done once, and measures that encode the business's own language. The dashboard is the last and smallest step. Organisations that invest in the layers underneath get something more valuable than a report — a shared, trusted understanding of how the business is performing.
+
+*The [Executive Intelligence Platform](/work/executive-intelligence-platform) case study shows these principles applied to fictional workforce data.*

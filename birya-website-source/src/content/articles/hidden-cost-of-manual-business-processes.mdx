@@ -1,0 +1,123 @@
+---
+title: "The Hidden Cost of Manual Business Processes"
+date: 2026-10-27
+category: Process Optimisation
+excerpt: "Manual work rarely appears as a line in the budget. It hides in handling time, rework, delays and attention. How to map it, size it honestly and decide what is worth automating."
+tags: [Automation, AI, Process mapping, ROI]
+---
+
+Manual business processes are rarely a budget item. Nobody approves "€70,000 per year for re-typing invoices". The cost is spread across many people, a few minutes at a time, and absorbed as "how things are done". That is exactly why it is so persistent — and why it is worth measuring properly before deciding what to automate.
+
+This article covers how to make that cost visible, how to choose automation candidates, where AI genuinely helps, and how to calculate and track the return without fooling yourself.
+
+## Where the cost hides
+
+The obvious cost of a manual step is handling time. The less obvious costs are often larger:
+
+- **Rework.** Every keying error has to be found, investigated and corrected — often by someone more senior than the person who made it.
+- **Delay.** A document waiting in an inbox for two days delays a payment, an order or a customer answer. Delays compound across steps.
+- **Context switching.** Small interruptions fragment skilled people's days. The cost is not the two minutes of the task, but the focus lost around it.
+- **Control risk.** Manual steps are where controls are skipped under pressure — the duplicate payment, the unchecked bank-detail change.
+- **Opportunity.** Time spent moving data between systems is time not spent analysing it, improving the process or serving customers.
+
+## Map the process as it really runs
+
+Process documentation usually describes the happy path. Real processes are mostly exceptions. Before any technology discussion, map the **as-is** flow with the people who run it:
+
+1. Walk through recent, real cases — including the messy ones.
+2. Record every hand-off, system, re-keying step and waiting point.
+3. Count volumes and measure handling times. Rough numbers from a sample of cases are fine; guesses are not.
+4. Note where decisions are made, and which ones need human judgement.
+
+<FlowDiagram steps={["Email arrives", "Download PDF", "Re-type into ERP", "Chase PO owner", "Approval", "Post"]} highlight={[2, 3]} caption="A typical as-is invoice flow. The highlighted steps carry most of the time and most of the errors." />
+
+The map almost always reveals that a small number of steps account for most of the effort. Those are the candidates.
+
+## Choosing what to automate
+
+Good automation candidates share five characteristics:
+
+| Criterion | Why it matters |
+| --- | --- |
+| High volume | Small savings per case multiply. |
+| Rule-based | Clear rules can be implemented and tested. |
+| Digital input | Structured or machine-readable input avoids fragile capture. |
+| Stable | Processes that change monthly make automation expensive to maintain. |
+| Costly errors | Automation with validation reduces risk, not just time. |
+
+Processes that fail most of these tests may still benefit from *redesign* — removing a step entirely is better than automating it.
+
+## Where AI genuinely helps
+
+Traditional automation struggles with unstructured input: emails, PDFs in many layouts, scanned receipts. This is where modern AI adds real value. Language models can classify a document, extract fields into a defined schema and summarise free text with good accuracy.
+
+But AI output is probabilistic. The reliable pattern pairs it with deterministic checks and human oversight:
+
+<FlowDiagram steps={["Classify", "AI extraction", "Rule validation", "Confidence & risk routing", "Human approval", "Post"]} highlight={[1, 4]} caption="AI reads; rules check; people decide where it matters." />
+
+- **Validation** checks every extracted field against facts: does the purchase order exist, do net and VAT add up to the total, is this invoice number new?
+- **Routing** uses confidence and risk. Low-confidence fields go to review. High-risk events — such as a change of supplier bank details — always go to a person, regardless of how confident the model is.
+- **Audit** records what the AI proposed and what the person decided.
+
+## An ROI methodology you can defend
+
+A credible business case compares the full cost of the current process with the full cost of the automated one — including the parts that do not disappear.
+
+**Current monthly cost** = volume × handling time × loaded hourly cost + errors × rework cost.
+
+**Automated monthly cost** = review time for exceptions + oversight time + residual error cost + running cost (licences, infrastructure, model usage).
+
+**Payback period** = one-off build cost ÷ monthly net benefit.
+
+Here is the calculation for a **hypothetical** invoice process. Every input is an assumption to be replaced with your own measured values:
+
+```python
+def monthly_cost_manual(volume, minutes, hourly, error_rate, rework_cost):
+    return volume * minutes / 60 * hourly + volume * error_rate * rework_cost
+
+def monthly_cost_automated(volume, straight_through, review_minutes, oversight_hours,
+                           hourly, residual_error_rate, rework_cost, run_cost):
+    review_hours = volume * (1 - straight_through) * review_minutes / 60
+    labour = (review_hours + oversight_hours) * hourly
+    return labour + volume * residual_error_rate * rework_cost + run_cost
+
+manual = monthly_cost_manual(volume=1200, minutes=6, hourly=40, error_rate=0.03, rework_cost=25)
+auto = monthly_cost_automated(volume=1200, straight_through=0.65, review_minutes=2.5,
+                              oversight_hours=6, hourly=40, residual_error_rate=0.01,
+                              rework_cost=25, run_cost=650)
+net = manual - auto
+print(f"manual €{manual:,.0f}/month · automated €{auto:,.0f}/month · net €{net:,.0f}/month")
+print(f"payback on €38,000 build: {38000 / net:.1f} months")
+# manual €5,700/month · automated €1,890/month · net €3,810/month
+# payback on €38,000 build: 10.0 months
+```
+
+Three cautions keep such a model honest:
+
+1. **Measure the baseline first.** Assumed handling times are usually optimistic in the direction that flatters the project.
+2. **Model the straight-through rate conservatively.** Start low and raise it only when measured.
+3. **Include oversight and maintenance.** Someone will review exceptions, tune rules and handle model changes. That time is real.
+
+<Callout title="Not only money">
+Some benefits are hard to price but matter: faster payments that protect supplier relationships, fewer late-night corrections before month-end, and controls that are applied every time rather than most of the time.
+</Callout>
+
+## Measuring automation success
+
+Once live, track a small set of operational metrics against the baseline:
+
+- **Straight-through processing rate** — share of cases completed without human touch.
+- **Cycle time** — from arrival to completion, including waiting.
+- **Exception rate and reasons** — which rules or fields cause most reviews.
+- **Field-level accuracy** — measured on a regular sample, not assumed.
+- **Errors found later** — issues that escaped validation and were caught downstream.
+
+These metrics also guide improvement. If one supplier's invoices cause most exceptions, fix that input rather than tuning the model.
+
+## Conclusion
+
+The cost of manual processes is real but diffuse, so it is easy to underestimate — and just as easy to overstate the benefit of automating it. A disciplined approach maps the real process, sizes the cost with measured inputs, applies AI where input is unstructured, keeps deterministic validation and human judgement in the loop, and tracks outcomes honestly.
+
+Done this way, automation does not just save time. It makes the process more reliable than it was when people did everything by hand.
+
+*Try the [Intelligent Workflow Automation](/work/intelligent-workflow-automation) demonstration to see confidence and risk routing in action.*

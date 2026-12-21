@@ -19,7 +19,7 @@ AL is the language for Business Central development. An extension (an *app*) is 
 - **codeunit** — business logic, event subscribers, background jobs.
 - **report**, **query**, **xmlport**, **enum**, **interface** and **permissionset** for the rest.
 
-The rule that makes upgrades clean is simple: you never edit Microsoft's objects. You extend them, or you react to the events they publish.
+The rule that makes upgrades clean is simple: <Key>you never edit Microsoft's objects. You extend them, or you react to the events they publish.</Key>
 
 ## Events instead of modification
 
@@ -42,7 +42,7 @@ codeunit 50110 "BIR Customer Rules"
 }
 ```
 
-Standard code keeps running exactly as Microsoft ships it; the extension adds behaviour at a defined point. When the base application is upgraded, the subscriber still attaches to the same event. That is the core of upgrade-safe customisation.
+Standard code keeps running exactly as Microsoft ships it; the extension adds behaviour at a defined point. <Key>When the base application is upgraded, the subscriber still attaches to the same event.</Key> That is the core of upgrade-safe customisation.
 
 <Callout title="Design tip">
 Before writing a subscriber, check whether a configuration option already solves the requirement. Business Central also has built-in VAT number formats per country. The best extension is often the one you did not need to write.
@@ -110,7 +110,7 @@ The most robust pattern for inbound data is not to write directly into master ta
 2. **Validation** applies business rules — required fields, formats, duplicates, references — and records a readable error for every failure.
 3. **The Job Queue** processes pending records in the background. A Job Queue Entry runs a codeunit on a schedule or on demand, in its own session, so users are never blocked and long runs do not time out the API call.
 
-Processing each record in isolation is important. Calling a codeunit with `if Codeunit.Run(...) then` catches errors per record, and a `Commit()` after each record keeps transactions small. One bad record ends up in the staging table with status *Error*; the other 499 are imported.
+Processing each record in isolation is important. Calling a codeunit with `if Codeunit.Run(...) then` catches errors per record, and a `Commit()` after each record keeps transactions small. <Key>One bad record ends up in the staging table with status *Error*; the other 499 are imported.</Key>
 
 ```al
 if ImportCustomer.Run(Staging) then
@@ -136,7 +136,7 @@ Beyond objects and APIs, mature Business Central development looks like any othe
 
 ## Conclusion
 
-Business Central rewards developers who treat it as a platform rather than a codebase to patch. Extensions keep upgrades clean, events provide precise hooks, API pages turn the ERP into a service, and staging plus the Job Queue make integrations resilient and transparent.
+Business Central rewards developers who <Key>treat it as a platform rather than a codebase to patch</Key>. Extensions keep upgrades clean, events provide precise hooks, API pages turn the ERP into a service, and staging plus the Job Queue make integrations resilient and transparent.
 
 The result is an ERP that can participate in a wider architecture — receiving data from external platforms, serving analytics, and increasingly acting as a governed source of tools for AI assistants — without losing the stability that makes it a system of record.
 

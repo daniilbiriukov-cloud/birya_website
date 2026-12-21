@@ -1,9 +1,14 @@
 import "server-only";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { DEFAULT_LANG, type Lang } from "@/i18n/config";
 import { slugify } from "./utils";
 
-const DIR = path.join(process.cwd(), "src/content/articles");
+/** English articles are the originals; a translation has the same file name in src/content/<lang>/articles. */
+const ORIGINALS = path.join(process.cwd(), "src/content/articles");
+const fileOf = (lang: Lang, slug: string) => (lang === DEFAULT_LANG ? path.join(ORIGINALS, `${slug}.mdx`) : path.join(process.cwd(), "src/content", lang, "articles", `${slug}.mdx`));
+/** Text of an article in a language. Until it is translated, the English original stands in. */
+const read = (lang: Lang, slug: string) => fs.readFile(fileOf(lang, slug), "utf8").catch(() => fs.readFile(fileOf(DEFAULT_LANG, slug), "utf8"));
 
 export type ArticleMeta = {
   slug: string;
@@ -60,17 +65,16 @@ function toMeta(slug: string, raw: string): { meta: ArticleMeta; body: string } 
   };
 }
 
-export async function getArticles(): Promise<ArticleMeta[]> {
-  const files = (await fs.readdir(DIR)).filter((f) => f.endsWith(".mdx"));
-  const metas = await Promise.all(
-    files.map(async (f) => toMeta(f.replace(/\.mdx$/, ""), await fs.readFile(path.join(DIR, f), "utf8")).meta),
-  );
+export const articleSlugs = async () => (await fs.readdir(ORIGINALS)).filter((f) => f.endsWith(".mdx")).map((f) => f.replace(/\.mdx$/, ""));
+
+export async function getArticles(lang: Lang): Promise<ArticleMeta[]> {
+  const metas = await Promise.all((await articleSlugs()).map(async (slug) => toMeta(slug, await read(lang, slug)).meta));
   return metas.sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export async function getArticle(slug: string) {
+export async function getArticle(lang: Lang, slug: string) {
   try {
-    const raw = await fs.readFile(path.join(DIR, `${slug}.mdx`), "utf8");
+    const raw = await read(lang, slug);
     const { meta, body } = toMeta(slug, raw);
     const headings: Heading[] = [];
     for (const m of stripCode(body).matchAll(/^(##|###)\s+(.+)$/gm)) {
@@ -83,8 +87,8 @@ export async function getArticle(slug: string) {
   }
 }
 
-export async function getRelated(slug: string, n = 3) {
-  const all = await getArticles();
+export async function getRelated(lang: Lang, slug: string, n = 3) {
+  const all = await getArticles(lang);
   const current = all.find((a) => a.slug === slug);
   return all
     .filter((a) => a.slug !== slug)

@@ -15,18 +15,18 @@ const tokenColors = (c: Record<string, string>): ThemeRegistration["tokenColors"
   { scope: ["entity.other.attribute-name", "variable.language"], settings: { foreground: c.number } },
 ];
 
-/** BIRYA code themes — quiet, ink-like, with slate keywords. */
+/** BIRYA code themes — quiet, ink-like, with green keywords. */
 export const biryaLight: ThemeRegistration = {
   name: "birya-light",
   type: "light",
   colors: { "editor.background": "#ffffff", "editor.foreground": "#20211f" },
-  tokenColors: tokenColors({ fg: "#20211f", comment: "#8e8f89", keyword: "#3d5878", string: "#5c6a4e", number: "#9a5b2e", fn: "#5a4a8a", type: "#2f6466", prop: "#20211f", punct: "#858680" }),
+  tokenColors: tokenColors({ fg: "#20211f", comment: "#6b6c66", keyword: "#14573f", string: "#5c6a4e", number: "#9a5b2e", fn: "#5a4a8a", type: "#2f6466", prop: "#20211f", punct: "#6b6c66" }),
 };
 export const biryaDark: ThemeRegistration = {
   name: "birya-dark",
   type: "dark",
   colors: { "editor.background": "#1b1c1a", "editor.foreground": "#e6e6e1" },
-  tokenColors: tokenColors({ fg: "#e6e6e1", comment: "#74756f", keyword: "#a8bcd8", string: "#b9c9a4", number: "#d9ab84", fn: "#c4b6e6", type: "#8fc1c0", prop: "#e6e6e1", punct: "#8a8b85" }),
+  tokenColors: tokenColors({ fg: "#e6e6e1", comment: "#8f908a", keyword: "#8fd0b1", string: "#b9c9a4", number: "#d9ab84", fn: "#c4b6e6", type: "#8fc1c0", prop: "#e6e6e1", punct: "#8a8b85" }),
 };
 
 /** Minimal TextMate grammar for Microsoft AL (Business Central). */

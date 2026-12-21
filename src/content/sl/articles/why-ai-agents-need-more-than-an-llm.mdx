@@ -1,0 +1,134 @@
+---
+title: "Zakaj agenti UI potrebujejo več kot LLM: integracijska plast podjetja"
+date: 2026-12-09
+category: Agenti UI
+excerpt: "Jezikovni model zna razumeti zahtevo. Sam po sebi pa v podjetju ne more varno ukrepati. Razlika med klepetalnikom in uporabnim agentom je skoraj v celoti integracijsko inženirstvo."
+tags: [Agenti UI, MCP, Integracije, Upravljanje, ERP]
+---
+
+Pogovori o agentih UI se večinoma začnejo pri modelu: kateri, kako velik, kako pameten. V podjetjih je to redko odločilno vprašanje. Zmogljiv jezikovni model je danes najlažji del. <Key>O tem, ali je agent uporaben in varen, odloča vse okoli njega</Key>: orodja, ki jih lahko kliče, podatki, ki jih ta orodja razkrijejo, identiteta, pod katero deluje, in varovala, ki pomembne odločitve pustijo človeku.
+
+Ta članek govori o tej plasti. Manj bleščeča je kot model, a prav tam nastane večina inženirskega dela pri pravem agentu.
+
+## Klepetalnik in agent sta različni stvari
+
+Klepetalnik ustvarja besedilo. Vprašate in odgovori iz tega, kar se je naučil, ali iz dokumentov, ki jih je dobil v kontekst. Njegov rezultat je sporočilo, ki ga prebere človek.
+
+Agent deluje v zanki. Dobi cilj, izbere dejanje, ga opravi z orodjem, pogleda rezultat in se odloči, kaj sledi, dokler cilja ne doseže ali se ne ustavi in prosi za pomoč. Njegov rezultat ni samo besedilo, ampak zaporedje dejanj s posledicami v drugih sistemih.
+
+Ta razlika povsem spremeni tveganje. <Key>Klepetalnik, ki se zmoti, napiše napačen odstavek. Agent, ki se zmoti, lahko ustvari napačno naročilo</Key>, piše napačni stranki ali razkrije podatke napačni osebi. Vprašanje torej ni več »ali je model dovolj pameten«, ampak »kaj agent sme in kako vemo, kaj je naredil«.
+
+<FlowDiagram steps={["Cilj", "Odločitev", "Klic orodja", "Pregled rezultata", "Odgovor ali vprašanje"]} highlight={[2]} caption="Zanka agenta. Vsako koristno dejanje se zgodi prek orodja, ki ga nadzira aplikacija." />
+
+## Klicanje orodij: model prosi, aplikacija ukrepa
+
+Sodobni modeli podpirajo klicanje orodij. Aplikacija opiše orodja, ki so na voljo: ime, opis in JSON Schema za argumente. Model lahko odgovori z urejeno zahtevo za klic enega od njih. <Key>Model sam nikoli ničesar ne izvede.</Key> Aplikacija zahtevo prejme, preveri, zažene orodje in rezultat vrne modelu.
+
+Definicija orodja je kratka, a vsaka beseda šteje:
+
+```json
+{
+  "name": "get_sales_orders",
+  "description": "Latest sales orders for one customer, newest first. Read-only.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "customer_number": { "type": "string", "description": "Business Central customer No." },
+      "top": { "type": "integer", "minimum": 1, "maximum": 20, "default": 5 }
+    },
+    "required": ["customer_number"]
+  }
+}
+```
+
+Opis usmerja model k pravemu orodju. Shema omeji, kaj sploh lahko zahteva. Besedi *read-only* (samo branje) nista okras: to je zaveza, ki jo mora izvedba spoštovati.
+
+Iz tega sledita dve načeli. Prvič, **raje ozka orodja kot široka**. Orodje `get_sales_orders` s preverjeno številko stranke je veliko lažje zavarovati in preizkusiti kot orodje `run_query`, ki sprejme poljuben SQL. Drugič, **argumente orodij obravnavajte kot nepreverjen vnos**. Model jih ustvari iz pogovora, v katerem je lahko karkoli. Tipe, razpone in oblike preverite, še preden pridejo do filtra v bazi ali do API‑ja.
+
+## MCP: standardni priključek za orodja
+
+Do nedavnega je imelo vsako ogrodje za agente svoj način opisovanja orodij, zato je bilo treba vsako integracijo za vsakega pomočnika zgraditi znova. To rešuje Model Context Protocol (MCP). Je odprt protokol, ki ga je konec leta 2024 predstavil Anthropic in ki poenoti, kako aplikacije jezikovnim modelom ponudijo orodja in kontekst.
+
+Arhitektura ima tri vloge:
+
+- **Gostitelj**: aplikacija, s katero dela uporabnik, na primer klepet, razvojno okolje ali pomočnik v poslovni aplikaciji.
+- **Odjemalec**: povezovalni del v gostitelju, ki vzdržuje ločeno sejo z enim strežnikom.
+- **Strežnik**: program, ki ponuja zmožnosti: *orodja*, ki jih model lahko kliče, *vire*, ki jih lahko bere, in *pozive*, ki združujejo pogoste naloge.
+
+Sporočila se izmenjujejo kot JSON-RPC 2.0, pri lokalnih strežnikih prek standardnega vhoda in izhoda, pri oddaljenih prek HTTP. Za podjetja je najpomembnejša ločitev odgovornosti: strežnik MCP hrani poverilnice in poslovno logiko, model vidi samo opise orodij in rezultate.
+
+Z uradnim Python SDK je orodje običajna funkcija s tipi:
+
+```python
+from mcp.server.fastmcp import FastMCP
+
+mcp = FastMCP("business-central")
+
+@mcp.tool()
+async def get_item_availability(item_number: str) -> dict:
+    """Inventory, reserved and available quantity for one item. Read-only."""
+    if not item_number.isalnum():
+        raise ValueError("item_number must be alphanumeric")
+    item = await bc.get_item(item_number)          # wraps the ERP API
+    reserved = await bc.get_reserved_quantity(item_number)
+    return {
+        "item": item["number"],
+        "inventory": item["inventory"],
+        "reserved": reserved,
+        "available": item["inventory"] - reserved,
+    }
+
+if __name__ == "__main__":
+    mcp.run()
+```
+
+Ker je MCP protokol in ne ogrodje, lahko isti strežnik služi več pomočnikom. <Key>Integracijo zgradite enkrat in jo upravljate na enem mestu.</Key>
+
+## Pravice v podjetju: v čigavem imenu deluje agent?
+
+Najpomembnejše vprašanje pri snovanju agenta je identiteta. Ko agent kliče ERP, to počne *v nečigavem imenu*. Pogosta sta dva vzorca:
+
+1. **Storitvena identiteta**: strežnik MCP se prijavi kot aplikacija z lastnimi, ozko določenimi pravicami. Preprosto za upravljanje, vendar si te pravice dejansko delijo vsi uporabniki agenta.
+2. **Prenesena identiteta uporabnika**: strežnik deluje v imenu prijavljenega uporabnika, zato agent nikoli ne vidi več, kot bi ta uporabnik videl neposredno v ERP‑ju.
+
+Za orodja, ki samo berejo neobčutljive podatke, je lahko storitvena identiteta z najmanjšo vlogo sprejemljiva. Kjer gre za osebne podatke, finance ali pisanje, je običajno prava izbira prenesena identiteta. V obeh primerih načelo najmanjših pravic vzemite dobesedno: ločeni identiteti za branje in pisanje, pravice omejene na določeno podjetje ali okolje in nobenega orodja, ki bi seglo dlje, kot pravi njegov opis.
+
+## Varnost in upravljanje
+
+Agenti prinesejo novo vrsto tveganja: navodila lahko pridejo skozi podatke. Opomba pri stranki, besedilo e-pošte ali dokument, ki ga vrne orodje, lahko vsebuje besedilo, ki je videti kot navodilo modelu. Temu pravimo vrivanje pozivov (prompt injection). Zanesljiva obramba je v arhitekturi, ne v spretnem pisanju pozivov:
+
+- Vsebina, ki jo vrnejo orodja, so **podatki**, nikoli pooblastilo. Sama ne sme razširiti pravic ali sprožiti pisanja.
+- **Dejanja, ki pišejo, zahtevajo izrecno potrditev** človeka, prikazano v razumljivem jeziku, preden se karkoli zgodi.
+- Vsak klic orodja se **zabeleži** z argumenti, velikostjo rezultata, identiteto in časom, da je vedenje mogoče preveriti in ponoviti.
+- Omejitve števila klicev preprečijo, da bi zmedena zanka preobremenila produkcijski sistem.
+
+Upravljanje pomeni tudi vrednotenje. Preden gre agent v uporabo, sestavite nabor resničnih vprašanj z znanimi pravilnimi klici in odgovori ter ga z njim preverite ob vsaki spremembi modela, pozivov ali orodij.
+
+<Callout title="Uporabno pravilo">
+Če novemu sodelavcu prvi dan ne bi dali nenadzorovanega dostopa do neke funkcije, ga ne dajte niti agentu. Začnite z orodji za branje, orodja za pisanje dodajte z odobritvijo, obseg pa širite samo na podlagi dokazov.
+</Callout>
+
+## Nadzor človeka je del zasnove
+
+Vključenost človeka se pogosto opisuje kot začasna opora, dokler modeli ne bodo boljši. V poslovnih procesih je bolje razumeti, da je to trajen del zasnove. Nekatere odločitve nosijo odgovornost, ki pripada človeku: odobritev plačila, sprememba bančnega računa dobavitelja, zaveza stranki.
+
+Dober nadzor je konkreten. Agent dejanje pripravi, razloži, kaj bo naredil in zakaj, ter počaka. Človek odobri, popravi ali zavrne, odločitev pa se zapiše. <Key>Agent prihrani klike in iskanje, presoja ostane človeku.</Key>
+
+## Primeri uporabe v ERP‑ju
+
+V okolju ERP integracijska plast omogoča vrsto praktičnih primerov brez eksotične tehnologije:
+
+- **Poizvedbe v običajnem jeziku**: zadnja naročila stranke, zaloga, zapadli saldi, odgovorjeno prek standardnih API‑jev namesto petih zaslonov in filtra.
+- **Priprava dokumentov**: osnutki ponudb ali nabavnih zahtev, ki jih človek pregleda in izda.
+- **Razvrščanje izjem**: povzetek, zakaj paket uvozov ni uspel, z napakami po vzrokih.
+- **Pomoč pri poročanju**: odgovori nad urejenim semantičnim modelom namesto nad surovimi tabelami.
+
+Nobeden od teh primerov ne zahteva, da modelu zaupamo širok dostop. Vsak potrebuje majhen nabor dobro zasnovanih orodij, jasno identiteto in revizijsko sled.
+
+## Sklep
+
+Jezikovni model je najvidnejši del agenta UI in najmanj značilen za vaše podjetje. Vrednost dajejo orodja, ki poznajo vaše procese, pravice, ki sledijo vaši organizaciji, in nadzor, ki ustreza vaši odgovornosti. Vse to je integracijsko inženirstvo. Protokoli, kot je MCP, to plast naredijo ponovno uporabno, ne odpravijo pa potrebe po skrbni zasnovi.
+
+Praktična pot je postopna: začnite z orodji za branje in jasnim vprašanjem, izmerite točnost, dodajte dejanja z odobritvijo in širite na podlagi dokazov. To je počasneje kot predstavitev. Je pa pot, po kateri agenti pridejo v uporabo in ne ostanejo na prosojnicah.
+
+*Pomočnik za ERP med [izbranimi projekti](/work/ai-erp-assistant) te vzorce pokaže na simuliranih podatkih.*

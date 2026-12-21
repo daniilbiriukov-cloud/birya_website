@@ -1,3 +1,5 @@
+import { LOCALE, type Lang } from "@/i18n/config";
+
 export function cn(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
@@ -6,20 +8,23 @@ export function slugify(input: string) {
   return input
     .toLowerCase()
     .replace(/[`*_~]/g, "")
-    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
     .trim()
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-");
 }
 
-export function formatDate(iso: string) {
-  return new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
+export function formatDate(iso: string, lang: Lang) {
+  return new Date(iso + "T00:00:00Z").toLocaleDateString(LOCALE[lang], {
+    day: "numeric",
+    month: lang === "en" ? "short" : "long",
     year: "numeric",
     timeZone: "UTC",
   });
 }
+
+/** 18420 → "€18,420" / "18.420 €" / "18 420 €" */
+export const euro = (n: number, lang: Lang, digits = 0) => n.toLocaleString(LOCALE[lang], { style: "currency", currency: "EUR", minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export function pad(n: number, size = 2) {
   return String(n).padStart(size, "0");

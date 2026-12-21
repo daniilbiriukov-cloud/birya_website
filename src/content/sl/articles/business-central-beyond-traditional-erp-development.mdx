@@ -1,0 +1,143 @@
+---
+title: "Microsoft Dynamics 365 Business Central: onkraj klasičnega razvoja ERP"
+date: 2026-11-25
+category: Razvoj ERP
+excerpt: "Razvoj za Business Central ne pomeni več spreminjanja jedra. Razširitve, dogodki, strani API in obdelava v ozadju iz ERP‑ja naredijo platformo, če jo tako tudi zasnujete."
+tags: [Business Central, AL, OData, Integracije, ERP]
+---
+
+Dolgo je prilagajanje ERP‑ja pomenilo spreminjanje samega sistema: odpreti standardne objekte, dodati kodo, kjer je bila potrebna, in sprejeti, da bo vsaka nadgradnja projekt združevanja. Microsoft Dynamics 365 Business Central je s tem modelom prekinil. Prilagoditve danes nastajajo kot **razširitve** v jeziku AL, ki ležijo nad standardno aplikacijo, te pa partner ne spreminja.
+
+Ta premik je več kot tehnična podrobnost. Spremeni, kako snujemo rešitve, kako gradimo integracije in kako dolgo je prilagoditev mogoče vzdrževati. Članek predstavi gradnike in pokaže, kako se povežejo v sodobno integracijo.
+
+## AL in model razširitev
+
+AL je jezik za razvoj v Business Centralu. Razširitev (*app*) je paket objektov AL, ki osnovno aplikacijo dopolnjuje ali se nanjo odziva. Glavne vrste objektov so:
+
+- **table** in **tableextension**: nove tabele ali nova polja na standardnih tabelah, na primer Customer.
+- **page** in **pageextension**: uporabniški vmesnik, pa tudi vstopne točke API.
+- **codeunit**: poslovna logika, naročniki na dogodke, opravila v ozadju.
+- **report**, **query**, **xmlport**, **enum**, **interface** in **permissionset** za vse ostalo.
+
+Pravilo, zaradi katerega so nadgradnje čiste, je preprosto: <Key>Microsoftovih objektov nikoli ne urejate. Razširite jih ali se odzovete na dogodke, ki jih objavljajo.</Key>
+
+## Dogodki namesto sprememb
+
+Business Central ponuja veliko dogodkov: na tabelah, straneh in v standardni poslovni logiki. Razširitev se na dogodek naroči in v tistem trenutku izvede svojo kodo. Primer: preverjanje oblike davčne številke ob vsakem vnosu pri stranki:
+
+```al
+codeunit 50110 "BIR Customer Rules"
+{
+    [EventSubscriber(ObjectType::Table, Database::Customer, 'OnAfterValidateEvent', 'VAT Registration No.', false, false)]
+    local procedure CheckVatFormat(var Rec: Record Customer; var xRec: Record Customer; CurrFieldNo: Integer)
+    begin
+        if Rec."VAT Registration No." = '' then
+            exit;
+        if (Rec."Country/Region Code" = 'SI') and (StrLen(Rec."VAT Registration No.") <> 10) then
+            Error(InvalidVatErr, Rec."VAT Registration No.");
+    end;
+
+    var
+        InvalidVatErr: Label 'Slovenian VAT registration numbers have the format SI + 8 digits. %1 is not valid.', Comment = '%1 = VAT number';
+}
+```
+
+Standardna koda teče natanko tako, kot jo dostavi Microsoft, razširitev pa na določenem mestu doda svoje vedenje. <Key>Ko se osnovna aplikacija nadgradi, se naročnik še vedno pripne na isti dogodek.</Key> To je bistvo prilagoditev, ki so varne za nadgradnje.
+
+<Callout title="Nasvet za zasnovo">
+Preden napišete naročnika, preverite, ali zahtevo že rešuje kakšna nastavitev. Business Central ima tudi vgrajene oblike davčnih številk po državah. Najboljša razširitev je pogosto tista, ki je ni bilo treba napisati.
+</Callout>
+
+## Strani API: ERP kot storitev
+
+Business Central ima standardni REST API (v2.0) za stranke, artikle, prodajne in nabavne dokumente ter drugo. Kadar integracija potrebuje obliko, ki je standardni API ne ponuja, objavite svojo **stran API**:
+
+```al
+page 50120 "BIR Project API"
+{
+    PageType = API;
+    APIPublisher = 'birya';
+    APIGroup = 'operations';
+    APIVersion = 'v1.0';
+    EntityName = 'project';
+    EntitySetName = 'projects';
+    SourceTable = Job;
+    DelayedInsert = true;
+    ODataKeyFields = SystemId;
+
+    layout
+    {
+        area(Content)
+        {
+            repeater(Records)
+            {
+                field(id; Rec.SystemId) { Editable = false; }
+                field(number; Rec."No.") { }
+                field(description; Rec.Description) { }
+                field(customerNumber; Rec."Bill-to Customer No.") { }
+                field(status; Rec.Status) { }
+                field(lastModifiedDateTime; Rec.SystemModifiedAt) { Editable = false; }
+            }
+        }
+    }
+}
+```
+
+Nekaj dogovorov je pomembnih. Polja API uporabljajo camelCase. `ODataKeyFields = SystemId` da vsakemu zapisu stabilen GUID, ki preživi preštevilčenje. `DelayedInsert` omogoči, da platforma pred vnosom zbere vsa polja. Različica v `APIVersion` je zaveza: ko se kdo zanaša na `v1.0`, prelomne spremembe sodijo v `v2.0`.
+
+Nastala vstopna točka sledi predvidljivemu vzorcu:
+
+```http
+GET https://api.businesscentral.dynamics.com/v2.0/{tenantId}/{environment}/api/birya/operations/v1.0/companies({companyId})/projects?$filter=status eq 'Open'&$select=number,description&$top=50
+Authorization: Bearer {access_token}
+```
+
+## OData v4 v praksi
+
+API‑ji Business Centrala govorijo OData v4, kar odjemalcem da enoten poizvedovalni jezik: `$filter`, `$select`, `$expand`, `$orderby`, `$top` in `$skip`. Pri integracijah si posebno pozornost zaslužita dve lastnosti.
+
+**Ostranjevanje.** Veliki rezultati pridejo po straneh s povezavo `@odata.nextLink`. Odjemalec ji mora slediti, dokler ne izgine, in ne sme predpostaviti, da je prvi odgovor popoln.
+
+**Sočasnost.** Vsak zapis nosi `@odata.etag`. Za posodobitev odjemalec pošlje `PATCH` z glavo `If-Match` in tem ETagom. Če je zapis vmes spremenil nekdo drug, strežnik posodobitev zavrne, namesto da bi tiho prepisal njegovo delo.
+
+## Arhitektura integracije: pripravi, preveri, obdelaj
+
+Najzanesljivejši vzorec za vhodne podatke je, da ne pišemo neposredno v glavne tabele. Namesto tega:
+
+<FlowDiagram steps={["Zunanji sistem", "Stran API", "Pripravljalna tabela", "Preverjanje", "Job Queue", "Poslovni zapisi"]} highlight={[2, 4]} caption="Vhodna integracija s pripravljalno plastjo in asinhrono obdelavo." />
+
+1. **Pripravljalne tabele** sprejmejo podatke natanko tako, kot so bili poslani, s statusom, časovnimi žigi in prostorom za sporočilo o napaki. Pošiljatelj takoj dobi potrditev.
+2. **Preverjanje** uporabi poslovna pravila: obvezna polja, oblike, dvojnike in povezave. Za vsako napako zapiše razumljiv razlog.
+3. **Job Queue** čakajoče zapise obdela v ozadju. Vnos v čakalni vrsti zažene codeunit po urniku ali na zahtevo v svoji seji, zato uporabniki niso blokirani in dolgi zagoni ne prekinejo klica API.
+
+Pomembno je, da se vsak zapis obdela ločeno. Klic codeunita z `if Codeunit.Run(...) then` ujame napake po zapisih, `Commit()` po vsakem zapisu pa ohranja kratke transakcije. <Key>En slab zapis ostane v pripravljalni tabeli s statusom *Error*, drugih 499 je uvoženih.</Key>
+
+```al
+if ImportCustomer.Run(Staging) then
+    Staging.Status := Staging.Status::Imported
+else begin
+    Staging.Status := Staging.Status::Error;
+    Staging."Error Message" := CopyStr(GetLastErrorText(), 1, MaxStrLen(Staging."Error Message"));
+end;
+Staging.Modify();
+Commit();
+```
+
+Ta vzorec napake v integraciji iz nevidnih težav spremeni v seznam dela: uporabniki vidijo, kaj ni uspelo, popravijo pripravljalni zapis in ga vrnejo v vrsto, ne da bi pošiljatelja prosili za ponovno pošiljanje.
+
+## Sodobno prilagajanje ERP‑ja
+
+Poleg objektov in API‑jev je zrel razvoj za Business Central podoben vsakemu sodobnemu razvoju programske opreme:
+
+- **Nadzor različic in cevovodi.** Razširitve živijo v Gitu, s samodejnimi gradnjami in testi (Azure DevOps ali GitHub, pogosto z Microsoftovimi predlogami AL-Go).
+- **Samodejni testi.** AL ima testno ogrodje; testni codeuniti varujejo poslovna pravila, ko se spremeni osnovna aplikacija ali razširitev.
+- **Telemetrija.** Business Central lahko pošilja telemetrijo v Azure Application Insights, zato so dolga opravila in neuspele integracije vidni.
+- **Razširitve za eno stranko ali aplikacije v AppSource.** Logika za eno podjetje in izdelki za več strank imajo različne poti izdaje in preverjanja. Zgodaj se odločite, kaj gradite.
+
+## Sklep
+
+Business Central nagradi razvijalce, ki ga <Key>razumejo kot platformo in ne kot kodo, ki jo je treba krpati</Key>. Razširitve ohranjajo čiste nadgradnje, dogodki so natančna mesta za priklop, strani API iz ERP‑ja naredijo storitev, pripravljalna plast in Job Queue pa integracije naredita odporne in pregledne.
+
+Rezultat je ERP, ki lahko sodeluje v širši arhitekturi: sprejema podatke z zunanjih platform, oskrbuje analitiko in vse pogosteje služi kot nadzorovan vir orodij za pomočnike UI, ne da bi izgubil stabilnost, zaradi katere je glavni vir podatkov.
+
+*Interaktivno različico tega vzorca najdete v študiji [Pametno ogrodje za integracijo z ERP](/work/intelligent-erp-integration-framework).*

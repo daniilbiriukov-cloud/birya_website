@@ -8,7 +8,7 @@ tags: [Power BI, DAX, Power Query, Data modelling, Governance]
 
 Ask three departments for the current headcount and you may get three different numbers. None of them is necessarily wrong. HR counts active contracts on the last day of the month. Finance counts full-time equivalents on payroll. Operations counts people assigned to projects. Each number answers a different question — but on an executive slide they look like a contradiction.
 
-This is the real problem behind most reporting frustration. It is rarely the dashboard. It is fragmented data with unagreed definitions. This article describes a practical way from that situation to executive intelligence people trust.
+This is the real problem behind most reporting frustration. <Key>It is rarely the dashboard. It is fragmented data with unagreed definitions.</Key> This article describes a practical way from that situation to executive intelligence people trust.
 
 ## Why organisations end up with fragmented data
 
@@ -23,7 +23,7 @@ None of this is solved by a better chart. It is solved by modelling.
 
 ## Start with decisions, not data
 
-Before touching a single table, list the decisions the leadership team actually makes, and the questions behind them. *Are we growing in the right places? Are we losing people we cannot afford to lose? Is the development investment reaching everyone?*
+Before touching a single table, <Key>list the decisions the leadership team actually makes</Key>, and the questions behind them. *Are we growing in the right places? Are we losing people we cannot afford to lose? Is the development investment reaching everyone?*
 
 Each question becomes one or more KPIs, and each KPI gets a definition card:
 
@@ -55,7 +55,7 @@ A few rules prevent most modelling problems:
 
 Classic ETL transforms data before loading it into the warehouse. ELT loads raw data first and transforms it inside the analytical platform. In practice, most modern stacks combine both: raw data is landed unchanged for traceability, then transformed in layers.
 
-The principle that matters more than the acronym: **transform once, upstream, and reuse**. If every report re-implements the same country mapping, they will drift apart.
+The principle that matters more than the acronym: <Key>**transform once, upstream, and reuse**</Key>. If every report re-implements the same country mapping, they will drift apart.
 
 ## Power Query: conforming the data
 
@@ -136,6 +136,6 @@ Governance sounds bureaucratic, but in analytics it comes down to a handful of p
 
 ## Conclusion
 
-Executive intelligence is built from the bottom up: agreed definitions, a clear model, transformation done once, and measures that encode the business's own language. The dashboard is the last and smallest step. Organisations that invest in the layers underneath get something more valuable than a report — a shared, trusted understanding of how the business is performing.
+Executive intelligence is built from the bottom up: agreed definitions, a clear model, transformation done once, and measures that encode the business's own language. <Key>The dashboard is the last and smallest step.</Key> Organisations that invest in the layers underneath get something more valuable than a report — a shared, trusted understanding of how the business is performing.
 
 *The [Executive Intelligence Platform](/work/executive-intelligence-platform) case study shows these principles applied to fictional workforce data.*

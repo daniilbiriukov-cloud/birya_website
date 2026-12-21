@@ -1,25 +1,26 @@
-import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { projects } from "@/data/projects";
+import { projectPhoto, type PhotoId } from "@/data/photos";
+import { getProjects } from "@/data/projects";
+import Link from "@/i18n/Link";
+import { getLang, getT } from "@/i18n/server";
 import { ProjectPreview } from "./ProjectPreview";
+import { Photo } from "@/components/ui/Photo";
 import { Badge } from "@/components/ui/SectionLabel";
 import { Reveal } from "@/components/ui/Reveal";
 import { cn } from "@/lib/utils";
 
-/** Soft, static gradient "stage" that product previews sit on. */
-export function Stage({ children, className, variant = 0 }: { children: React.ReactNode; className?: string; variant?: number }) {
-  const at = [
-    ["78% 22%", "20% 80%"],
-    ["20% 25%", "80% 75%"],
-    ["60% 85%", "30% 15%"],
-  ][variant % 3];
+const TEXT = {
+  en: { concept: "Concept prototype", read: "Read the case study" },
+  sl: { concept: "Konceptni prototip", read: "Preberite študijo" },
+  ru: { concept: "Концепт", read: "Смотреть проект" },
+};
+
+/** Picture as the stage that a product preview sits on. */
+export function Stage({ children, className, photo, sizes, eager }: { children: React.ReactNode; className?: string; photo: PhotoId; sizes: string; eager?: boolean }) {
   return (
-    <div
-      className={cn("grain relative overflow-hidden rounded-2xl border border-line", className)}
-      style={{
-        background: `radial-gradient(70% 80% at ${at[0]}, var(--g-3), transparent 65%), radial-gradient(70% 80% at ${at[1]}, var(--g-4), transparent 62%), radial-gradient(50% 60% at 50% 50%, var(--g-5), transparent 70%), var(--g-base)`,
-      }}
-    >
+    <div className={cn("group/photo relative isolate overflow-hidden rounded-[1.4rem] border border-line bg-black", className)}>
+      <Photo id={photo} sizes={sizes} eager={eager} decorative className="-z-10 group-hover/photo:scale-[1.04]" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
       {children}
     </div>
   );
@@ -27,7 +28,8 @@ export function Stage({ children, className, variant = 0 }: { children: React.Re
 
 /** Selected work as alternating editorial rows with realistic previews. */
 export function WorkList({ limit }: { limit?: number }) {
-  const list = limit ? projects.slice(0, limit) : projects;
+  const t = getT(TEXT);
+  const list = getProjects(getLang()).slice(0, limit);
   return (
     <ul className="space-y-20 md:space-y-28">
       {list.map((p, i) => {
@@ -36,24 +38,24 @@ export function WorkList({ limit }: { limit?: number }) {
           <Reveal as="li" key={p.slug} y={24}>
             <Link href={`/work/${p.slug}`} className="group/w grid grid-cols-1 items-center gap-8 md:grid-cols-12 md:gap-12">
               <div className={cn("md:col-span-7", flip && "md:order-2")}>
-                <Stage variant={i} className="aspect-[16/11] transition-transform duration-700 ease-[var(--ease-expo)] group-hover/w:-translate-y-1">
-                  <div className="absolute inset-0 flex items-center justify-center p-[6%]">
-                    <ProjectPreview demo={p.demo} className="w-full max-w-[30rem] lg:[zoom:1.12] xl:[zoom:1.22] transition-transform duration-700 ease-[var(--ease-expo)] group-hover/w:scale-[1.02]" />
+                <Stage photo={projectPhoto[p.demo]} eager={!limit && i === 0} sizes="(min-width: 768px) 58vw, 100vw" className="aspect-square transition-transform sm:aspect-[4/3] duration-700 ease-[var(--ease-expo)] group-hover/w:-translate-y-1">
+                  <div className={cn("absolute inset-x-[5%] bottom-[5%] flex", flip ? "justify-start" : "justify-end")}>
+                    <ProjectPreview demo={p.demo} className="w-full max-w-[27rem] sm:w-[72%] transition-transform duration-700 ease-[var(--ease-expo)] group-hover/w:scale-[1.02]" />
                   </div>
                 </Stage>
               </div>
               <div className={cn("md:col-span-5", flip && "md:order-1")}>
                 <p className="flex flex-wrap items-center gap-3">
-                  <span className="eyebrow text-fg">{p.number}</span>
-                  <span className="label">{p.category}</span>
+                  <span className="eyebrow !text-accent">{p.number}</span>
+                  <span className="label !text-accent">{p.category}</span>
                 </p>
                 <h3 className="mt-4 font-display text-[clamp(1.75rem,3vw,2.6rem)] font-medium leading-[1.06] tracking-[-0.03em]">{p.title}</h3>
                 <p className="mt-4 max-w-md text-[1.0625rem] leading-relaxed text-fg2">{p.short}</p>
                 <div className="mt-6 flex flex-wrap items-center gap-3">
-                  <Badge tone="warm">Concept prototype</Badge>
+                  <Badge tone="warm">{t.concept}</Badge>
                   <span className="inline-flex items-center gap-1.5 text-[0.9375rem] font-medium text-fg">
-                    <span className="border-b border-line-strong pb-0.5 transition-colors group-hover/w:border-fg">Read the case study</span>
-                    <ArrowUpRight size={16} className="transition-transform duration-300 group-hover/w:-translate-y-0.5 group-hover/w:translate-x-0.5" />
+                    <span className="border-b border-line-strong pb-0.5 transition-colors group-hover/w:border-accent">{t.read}</span>
+                    <ArrowUpRight size={16} className="text-accent transition-transform duration-300 group-hover/w:-translate-y-0.5 group-hover/w:translate-x-0.5" />
                   </span>
                 </div>
               </div>

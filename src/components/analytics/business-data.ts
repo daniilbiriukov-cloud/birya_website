@@ -1,4 +1,6 @@
+import type { Lang } from "@/i18n/config";
 import { mulberry32 } from "@/lib/utils";
+import { WORDS } from "./words";
 
 /* ────────────────────────────────────────────────────────────────────────────
    Fictional dataset for the "Business Performance Overview" demonstration.
@@ -11,36 +13,35 @@ import { mulberry32 } from "@/lib/utils";
    ──────────────────────────────────────────────────────────────────────────── */
 
 export const REGIONS = [
-  { id: "europe", name: "Europe", weight: 0.48, growth: 0.055 },
-  { id: "americas", name: "Americas", weight: 0.31, growth: 0.09 },
-  { id: "apac", name: "Asia-Pacific", weight: 0.21, growth: 0.145 },
+  { id: "europe", weight: 0.48, growth: 0.055 },
+  { id: "americas", weight: 0.31, growth: 0.09 },
+  { id: "apac", weight: 0.21, growth: 0.145 },
 ] as const;
 export type RegionId = (typeof REGIONS)[number]["id"];
 
 export const UNITS = [
-  { id: "engineering", name: "Engineering Services", weight: 0.38, growthAdj: -0.025, gm: 0.335, opex: 0.86 },
-  { id: "software", name: "Software & Platforms", weight: 0.22, growthAdj: 0.075, gm: 0.705, opex: 1.22 },
-  { id: "managed", name: "Managed Services", weight: 0.27, growthAdj: 0.0, gm: 0.42, opex: 0.95 },
-  { id: "advisory", name: "Advisory", weight: 0.13, growthAdj: -0.01, gm: 0.545, opex: 1.08 },
+  { id: "engineering", weight: 0.38, growthAdj: -0.025, gm: 0.335, opex: 0.86 },
+  { id: "software", weight: 0.22, growthAdj: 0.075, gm: 0.705, opex: 1.22 },
+  { id: "managed", weight: 0.27, growthAdj: 0.0, gm: 0.42, opex: 0.95 },
+  { id: "advisory", weight: 0.13, growthAdj: -0.01, gm: 0.545, opex: 1.08 },
 ] as const;
 export type UnitId = (typeof UNITS)[number]["id"];
 
 export const COSTS = [
-  { id: "cos", name: "Cost of sales" },
-  { id: "people", name: "Personnel" },
-  { id: "tech", name: "Technology" },
-  { id: "sales", name: "Sales & marketing" },
-  { id: "admin", name: "Facilities & admin" },
+  { id: "cos" },
+  { id: "people" },
+  { id: "tech" },
+  { id: "sales" },
+  { id: "admin" },
 ] as const;
 export type CostId = (typeof COSTS)[number]["id"];
 
 export const FIRST_YEAR = 2024;
 export const MONTHS = 36;
 export const CURRENT_YEAR_START = 24; // index of Jan 2026
-const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const SEASON = [0.87, 0.9, 1.03, 0.98, 1.02, 1.05, 0.94, 0.85, 1.03, 1.07, 1.1, 1.16];
 
-export const monthLabel = (m: number, withYear = false) => `${MONTH_NAMES[m % 12]}${withYear ? ` ${FIRST_YEAR + Math.floor(m / 12)}` : ""}`;
+export const monthLabel = (m: number, lang: Lang, withYear = false) => `${WORDS[lang].months[m % 12]}${withYear ? ` ${FIRST_YEAR + Math.floor(m / 12)}` : ""}`;
 export const quarterOf = (m: number) => Math.floor((m % 12) / 3) + 1;
 
 type Cell = { revenue: number; cos: number; people: number; tech: number; sales: number; admin: number; target: number };
@@ -125,17 +126,18 @@ export const range = (start: number, end: number) => Array.from({ length: Math.m
 export const shift = (months: number[], by: number) => months.map((m) => m + by);
 
 /** Group a month range into display buckets (months or calendar quarters). */
-export function buckets(months: number[], granularity: "month" | "quarter") {
-  if (granularity === "month") return months.map((m) => ({ key: `m${m}`, label: monthLabel(m), long: monthLabel(m, true), months: [m] }));
+export function buckets(months: number[], granularity: "month" | "quarter", lang: Lang) {
+  const quarter = (m: number) => WORDS[lang].quarter(quarterOf(m));
+  if (granularity === "month") return months.map((m) => ({ key: `m${m}`, label: monthLabel(m, lang), long: monthLabel(m, lang, true), months: [m] }));
   const out: Array<{ key: string; label: string; long: string; months: number[] }> = [];
   for (const m of months) {
     const year = FIRST_YEAR + Math.floor(m / 12);
     const key = `q${year}-${quarterOf(m)}`;
     const last = out[out.length - 1];
     if (last && last.key === key) last.months.push(m);
-    else out.push({ key, label: `Q${quarterOf(m)}`, long: `Q${quarterOf(m)} ${year}`, months: [m] });
+    else out.push({ key, label: quarter(m), long: `${quarter(m)} ${year}`, months: [m] });
   }
   // Flag quarters the range only partly covers.
-  for (const b of out) if (b.months.length < 3) b.long += ` (${monthLabel(b.months[0])}–${monthLabel(b.months[b.months.length - 1])})`;
+  for (const b of out) if (b.months.length < 3) b.long += ` (${monthLabel(b.months[0], lang)}–${monthLabel(b.months[b.months.length - 1], lang)})`;
   return out;
 }

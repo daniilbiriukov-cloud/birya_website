@@ -1,86 +1,62 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ElementType, type ReactNode } from "react";
-import { gsap } from "@/lib/gsap";
-import { prefersReducedMotion } from "@/hooks/useReducedMotion";
+import { useLayoutEffect, useRef, type CSSProperties, type ElementType, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+
+/** One shared observer marks elements as arrived; the motion itself is CSS (see "Reveal on scroll" in globals.css). */
+let observer: IntersectionObserver | null = null;
+function watch(el: HTMLElement) {
+  observer ??= new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        // Also settle anything already scrolled past, e.g. after jumping to an anchor.
+        if (!e.isIntersecting && e.boundingClientRect.top > 0) continue;
+        (e.target as HTMLElement).dataset.in = "";
+        observer?.unobserve(e.target);
+      }
+    },
+    { rootMargin: "0px 0px -9% 0px" },
+  );
+  observer.observe(el);
+  return () => observer?.unobserve(el);
+}
+
+function useArrival() {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => (ref.current ? watch(ref.current) : undefined), []);
+  return ref;
+}
 
 type RevealProps = {
   children: ReactNode;
   as?: ElementType;
   className?: string;
+  /** Seconds. */
   delay?: number;
   y?: number;
-  /** Stagger direct children instead of the wrapper. */
+  /** Stagger direct children (seconds between them) instead of moving the wrapper. */
   stagger?: number;
   id?: string;
 };
 
-/** Scroll-triggered fade/translate reveal (GSAP ScrollTrigger). Content is in the HTML regardless. */
+/** Fades and lifts content in when it enters the screen. */
 export function Reveal({ children, as: Tag = "div", className, delay = 0, y = 26, stagger, id }: RevealProps) {
-  const ref = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || prefersReducedMotion()) return;
-    const ctx = gsap.context(() => {
-      const targets = stagger ? Array.from(el.children) : el;
-      gsap.from(targets, {
-        y,
-        opacity: 0,
-        duration: 1.1,
-        delay,
-        ease: "expo.out",
-        stagger: stagger ?? 0,
-        scrollTrigger: { trigger: el, start: "top 88%", once: true },
-      });
-    }, el);
-    return () => ctx.revert();
-  }, [delay, y, stagger]);
+  const ref = useArrival();
   return (
-    <Tag ref={ref} className={className} id={id}>
+    <Tag ref={ref} id={id} className={className} data-reveal={stagger ? "children" : "self"} style={{ "--delay": `${delay}s`, "--rise": `${y}px`, "--step": `${stagger ?? 0}s` } as CSSProperties}>
       {children}
     </Tag>
   );
 }
 
-/** Masked line-by-line headline reveal. Pass lines explicitly for precise editorial breaks. */
-export function RevealLines({
-  lines,
-  as: Tag = "h2",
-  className,
-  lineClassName,
-  delay = 0,
-  immediate = false,
-}: {
-  lines: ReactNode[];
-  as?: ElementType;
-  className?: string;
-  lineClassName?: string;
-  delay?: number;
-  immediate?: boolean;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || prefersReducedMotion()) return;
-    const ctx = gsap.context(() => {
-      gsap.from(el.querySelectorAll("[data-line]"), {
-        yPercent: 108,
-        rotate: 1.5,
-        duration: 1.35,
-        delay,
-        ease: "expo.out",
-        stagger: 0.09,
-        ...(immediate ? {} : { scrollTrigger: { trigger: el, start: "top 90%", once: true } }),
-      });
-    }, el);
-    return () => ctx.revert();
-  }, [delay, immediate]);
+/** Masked line-by-line headline. Pass lines explicitly for precise editorial breaks. */
+export function RevealLines({ lines, as: Tag = "h2", className, lineClassName, delay = 0, id }: { lines: ReactNode[]; as?: ElementType; className?: string; lineClassName?: string; delay?: number; id?: string }) {
+  const ref = useArrival();
   return (
-    <Tag ref={ref} className={className}>
+    <Tag ref={ref} id={id} className={className} data-lines="" style={{ "--delay": `${delay}s` } as CSSProperties}>
       {lines.map((line, i) => (
-        <span key={i} className="block overflow-hidden pb-[0.08em] -mb-[0.08em]">
-          <span data-line className={cn("block origin-left will-change-transform", lineClassName)}>
+        <span key={i} className="-mx-[0.08em] -mb-[0.2em] block overflow-hidden px-[0.08em] pb-[0.2em]">
+          <span data-line="" className={cn("block origin-left", lineClassName)} style={{ "--i": i } as CSSProperties}>
             {line}
           </span>
         </span>

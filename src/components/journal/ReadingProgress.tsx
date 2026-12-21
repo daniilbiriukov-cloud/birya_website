@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-/** Thin reading-progress bar for articles. */
+/** Reading progress along the very top of the window. */
 export function ReadingProgress({ targetId }: { targetId: string }) {
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -29,8 +29,8 @@ export function ReadingProgress({ targetId }: { targetId: string }) {
     };
   }, [targetId]);
   return (
-    <div className="fixed inset-x-0 top-0 z-[60] h-[2px] bg-transparent" aria-hidden>
-      <div ref={bar} className="h-full origin-left scale-x-0 bg-fg" />
+    <div className="fixed inset-x-0 top-0 z-[60] h-[3px]" aria-hidden>
+      <div ref={bar} className="h-full origin-left scale-x-0 bg-accent" />
     </div>
   );
 }

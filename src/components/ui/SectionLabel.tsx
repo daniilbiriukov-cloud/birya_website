@@ -32,10 +32,10 @@ export function Badge({ children, tone = "default", className }: { children: Rea
 }
 
 /** Honest label for simulated demonstrations. */
-export function SimulatedBadge({ children = "Prototype · simulated data" }: { children?: React.ReactNode }) {
+export function SimulatedBadge({ children }: { children: React.ReactNode }) {
   return (
-    <Badge tone="caution">
-      <span className="size-1.5 rounded-full bg-caution" aria-hidden />
+    <Badge tone="caution" className="max-sm:!whitespace-normal max-sm:!leading-snug">
+      <span className="size-1.5 shrink-0 rounded-full bg-caution" aria-hidden />
       {children}
     </Badge>
   );

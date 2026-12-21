@@ -1,8 +1,12 @@
 "use client";
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
+import { useT } from "@/i18n/client";
+
+const TEXT = { en: ["Copy code", "Copied"], sl: ["Kopiraj kodo", "Kopirano"], ru: ["Скопировать код", "Скопировано"] };
 
 export function CopyButton({ text }: { text: string }) {
+  const t = useT(TEXT);
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -17,7 +21,7 @@ export function CopyButton({ text }: { text: string }) {
         }
       }}
       className="text-muted transition-colors hover:text-accent"
-      aria-label={copied ? "Copied" : "Copy code"}
+      aria-label={t[copied ? 1 : 0]}
     >
       {copied ? <Check size={13} /> : <Copy size={13} />}
     </button>

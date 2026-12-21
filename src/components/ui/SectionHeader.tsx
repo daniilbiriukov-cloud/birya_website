@@ -1,4 +1,5 @@
 import { RevealLines, Reveal } from "./Reveal";
+import { marked } from "./Mark";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -6,9 +7,12 @@ type Props = {
   /** Label above the title instead of beside it — for narrow columns. */
   stacked?: boolean;
   label: string;
-  title: React.ReactNode[];
+  /** Lines of the headline; the key word stands between *asterisks*. */
+  title: string[];
   intro?: React.ReactNode;
   aside?: React.ReactNode;
+  /** Text of the link in `aside`; lets a page pass its whole text block. */
+  all?: string;
   className?: string;
   as?: "h1" | "h2";
 };
@@ -23,7 +27,7 @@ export function SectionHeader({ number, label, title, intro, aside, className, a
         <span>{label}</span>
       </p>
       <div className={stacked ? undefined : "md:col-span-9"}>
-        <RevealLines as={as} lines={title} className={stacked ? "display-md" : "display-lg max-w-[22ch]"} />
+        <RevealLines as={as} lines={title.map(marked)} className={stacked ? "display-md" : "display-lg max-w-[22ch]"} />
         {(intro || aside) && (
           <div className="mt-7 grid grid-cols-1 gap-8 lg:grid-cols-9">
             {intro && (

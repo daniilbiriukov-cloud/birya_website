@@ -1,0 +1,148 @@
+---
+title: "Povezano podjetje: zakaj so API‑ji temelj sodobnega poslovanja"
+date: 2026-10-13
+category: Integracije
+excerpt: "Vsako sodobno podjetje teče na več platformah, ki se morajo strinjati o istih strankah, ljudeh in številkah. Uskladijo se prek API‑jev, če je integracija pripravljena na napake in ne le na idealno pot."
+tags: [API‑ji, Integracije, OAuth 2.0, Webhooki, ERP]
+---
+
+Srednje veliko podjetje ima danes pogosto CRM za prodajo, ERP za poslovanje in finance, kadrovski sistem, ločenega ponudnika obračuna plač, nekaj panožnih orodij in vse več aplikacij SaaS. <Key>Vsaka svoje delo opravlja dobro. Nobena sama zase ni uporabna.</Key> Stranka, pridobljena v CRM‑ju, mora obstajati v ERP‑ju, nov sodelavec iz kadrov mora biti v obračunu plač in kot vir na projektih, menjalni tečaj mora biti povsod enak.
+
+Prek API‑jev se ti sistemi uskladijo. Članek zajame osnove (REST, JSON, prijavo, webhooke) in nato del, ki odloča, ali integracija preživi stik z resničnostjo: usklajenost, obravnavo napak in arhitekturo.
+
+## REST na eni strani
+
+Večina poslovnih API‑jev danes sledi dogovorom REST prek HTTP:
+
+- **Viri** imajo naslove: `/customers`, `/customers/10000`, `/salesOrders`.
+- **Metode** izrazijo namen: `GET` bere, `POST` ustvari, `PATCH` posodobi del vira, `PUT` ga zamenja, `DELETE` odstrani.
+- **Statusne kode** nosijo izid: `2xx` uspeh, `4xx` napaka odjemalca, `5xx` napaka strežnika.
+- **Brez stanja**: vsaka zahteva vsebuje vse, kar je potrebno za obdelavo, tudi poverilnice.
+
+Nekatere platforme dodajo še poizvedovalni standard. Microsoft Dynamics 365 Business Central na primer uporablja OData v4, zato lahko odjemalci enotno filtrirajo, izbirajo polja in listajo: `/salesOrders?$filter=status eq 'Open'&$top=50`.
+
+## JSON in pogodba
+
+JSON je skupni jezik API‑jev. <Key>Pomembna ni sintaksa, ampak **pogodba**</Key>: katera polja obstajajo, kakšnih tipov so, katera so obvezna in kaj pomenijo.
+
+```json
+{
+  "externalId": "CRM-ACC-48211",
+  "name": "Example Enterprise",
+  "vatRegistrationNo": "SI12345678",
+  "country": "SI",
+  "currency": "EUR",
+  "paymentTermsDays": 30
+}
+```
+
+Pogodbe zapišite (JSON Schema ali OpenAPI), vhodne podatke preverjajte po njih in jim dajte različice. Dodati neobvezno polje je običajno varno; preimenovati ali odstraniti ga je prelomna sprememba, ki si zasluži novo različico.
+
+## Prijava: kdo kliče?
+
+Za povezave med storitvami je standardni vzorec tok **OAuth 2.0 client credentials**. Integracija ima svojo identiteto (registracijo aplikacije), poverilnice zamenja za kratkotrajen žeton in ga pošlje z vsako zahtevo.
+
+Pri Microsoft Entra ID in Business Centralu je zahteva za žeton videti takole:
+
+```python
+import httpx
+
+def get_token(tenant_id: str, client_id: str, client_secret: str) -> str:
+    r = httpx.post(
+        f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token",
+        data={
+            "grant_type": "client_credentials",
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "scope": "https://api.businesscentral.dynamics.com/.default",
+        },
+        timeout=15,
+    )
+    r.raise_for_status()
+    return r.json()["access_token"]
+```
+
+Pomembnejše od kode so tri navade: skrivnosti hranite v trezorju in ne v nastavitvenih datotekah, vsaki integraciji dajte **najmanjše potrebne pravice**, žetone pa shranite do tik pred potekom, namesto da za vsak klic zahtevate novega.
+
+Kadar integracija deluje v imenu uporabnika, na primer pomočnik, ki mora upoštevati, kaj ta uporabnik sme videti, uporabite prenesen tok (avtorizacijska koda s PKCE).
+
+## Webhooki: nehajte spraševati, začnite poslušati
+
+Periodično spraševanje vsakih nekaj minut preveri, ali se je kaj spremenilo. Je preprosto, a potratno in počasno. **Webhooki** smer obrnejo: izvorni sistem pokliče vašo točko, ko se nekaj zgodi.
+
+Business Central na svojih API‑jih podpira naročnine na webhooke. Naročnik za vir registrira naslov za obvestila; Business Central najprej opravi rokovanje in ta naslov pokliče s parametrom `validationToken`, ki ga mora točka takoj vrniti. Naročnine po nekaj dneh potečejo in jih je treba obnavljati. Obvestilo pove, *kaj* se je spremenilo, trenutno stanje pa nato preberete prek API‑ja.
+
+```typescript
+// app/api/webhooks/bc/route.ts
+export async function POST(req: Request) {
+  const token = new URL(req.url).searchParams.get("validationToken");
+  if (token) {
+    // Subscription handshake: echo the token as plain text.
+    return new Response(token, { status: 200, headers: { "Content-Type": "text/plain" } });
+  }
+  const { value } = (await req.json()) as { value: Array<{ resource: string; changeType: string }> };
+  for (const n of value) await queue.publish("bc.changes", n); // process asynchronously
+  return new Response(null, { status: 202 });
+}
+```
+
+Ne glede na platformo zanesljivi prejemniki sledijo istim pravilom: preverite pošiljatelja (podpis, skupna skrivnost ali stanje odjemalca), hitro potrdite, obdelajte asinhrono in računajte, da bo isti dogodek prišel večkrat.
+
+## Usklajenost podatkov
+
+<Key>Porazdeljeni sistemi nimajo skupne transakcije. Usklajenost je treba zasnovati:</Key>
+
+- **En glavni vir za vsako vrsto podatkov.** Določite, da so ljudje v kadrovskem sistemu, stranke po nastanku v ERP‑ju, priložnosti v CRM‑ju. Drugi sistemi hranijo kopije.
+- **Stabilni zunanji identifikatorji.** V ciljnem zapisu hranite ID izvornega sistema, da posodobitve najdejo pravo vrstico in je dvojnike mogoče odkriti.
+- **Idempotentnost.** Dvakrat obdelano isto sporočilo ne sme ustvariti dveh zapisov. Uporabite ID dogodka ali idempotentni ključ in zapisujte po zunanjem ID‑ju.
+- **Optimistična sočasnost.** Pri posodabljanju uporabite ETag z `If-Match`, da nikoli ne prepišete spremembe, ki je niste videli.
+- **Sprejmite končno usklajenost.** Sistemi se bodo za kratek čas razlikovali. Procese zasnujte tako, da nekaj sekund ali minut zamika ne škodi.
+
+## Obravnava napak, ki napake pričakuje
+
+Vsaka integracija bo naletela na časovne omejitve, dušenje, potekle žetone in pokvarjene podatke. Krhka in zanesljiva integracija se razlikujeta po odzivu.
+
+<FlowDiagram steps={["Klic API", "Razvrstitev napake", "Ponovitev z zamikom", "Nedostavljeno", "Opozorilo in ponovitev"]} highlight={[2, 3]} caption="Prehodne napake se ponovijo, trajne se vidno odložijo in se nikoli ne izgubijo." />
+
+- **Napake razvrstite.** `400` in `422` običajno pomenita napačne podatke; ponavljanje ne pomaga, primer naj dobi človek. `401` lahko pomeni potekel žeton; osvežite ga enkrat. `429` in `5xx` so pogosto prehodne.
+- **Ponavljajte z eksponentnim zamikom in naključnim odmikom** ter upoštevajte glavo `Retry-After`, kadar jo strežnik pošlje.
+- **Česar ni mogoče dostaviti, odložite** skupaj s podatki, napako in oznako sporočila, da je mogoče popraviti in poslati znova.
+- **Opozarjajte na trende**, ne na posamezne napake: rastoča vrsta nedostavljenih ali naraščajoča zakasnitev pomeni več kot ena časovna omejitev.
+
+```python
+import random, time
+import httpx
+
+RETRYABLE = {429, 500, 502, 503, 504}
+
+def get_with_retry(client: httpx.Client, url: str, attempts: int = 5) -> httpx.Response:
+    for attempt in range(1, attempts + 1):
+        r = client.get(url)
+        if r.status_code not in RETRYABLE:
+            r.raise_for_status()
+            return r
+        wait = float(r.headers.get("Retry-After", 2 ** attempt)) + random.uniform(0, 0.5)
+        time.sleep(min(wait, 60))
+    raise RuntimeError(f"giving up after {attempts} attempts: {url}")
+```
+
+## Arhitektura, ki raste
+
+<Key>Povezave vsake z vsako so hitre za izgradnjo in drage za lastništvo.</Key> Pri petih sistemih to pomeni do deset dvosmernih povezav, vsako s svojo preslikavo, poverilnicami in načini odpovedi.
+
+**Osrednja integracijska plast**, pa naj bo to integracijska platforma, posrednik sporočil s storitvami za preslikavo ali dobro urejen nabor funkcij, spremeni sliko:
+
+- Vsak sistem se poveže enkrat, s plastjo.
+- Sporočila uporabljajo **enotne pogodbe**, zato menjava CRM‑ja pomeni prepisati eno preslikavo.
+- **Vrste ločijo** pošiljatelje od prejemnikov ter ublažijo konice in izpade.
+- **Preglednost je vgrajena**: oznaka sledi poslovnemu dogodku skozi vse korake, stanje dostave je vidno na enem mestu.
+
+Za to ni potrebna težka tehnologija. Potrebna je disciplina, da integracijo obravnavamo kot izdelek s pogodbami, nadzorom in lastnikom in ne kot zbirko skript.
+
+## Sklep
+
+API‑ji so vezivno tkivo sodobnega podjetja. Osnove (REST, JSON, OAuth 2.0, webhooki) so dobro znane. Integracije, ki leta tiho delujejo, se od tistih, ki vsak teden povzročijo incident, ločijo po <Key>pripravljenosti na slabo pot</Key>: idempotentnost, jasno lastništvo podatkov, razvrščene napake, ponovitve, odlagališče nedostavljenih sporočil in nadzor, ki ga nekdo res bere.
+
+Uredite ta temelj in vsaka prihodnja pobuda, od analitike do avtomatizacije in agentov UI, bo dobila povezane, usklajene in zaupanja vredne podatke.
+
+*Te vzorce v gibanju pokaže študija [Povezan ekosistem podjetja](/work/connected-enterprise-ecosystem).*

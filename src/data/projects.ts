@@ -5,6 +5,11 @@
  * verified professional work.
  */
 
+import { projects as ru } from "@/content/ru/projects";
+import { projects as sl } from "@/content/sl/projects";
+import type { Lang } from "@/i18n/config";
+import type { SolutionVisualId } from "./solutions";
+
 export type DemoId = "import" | "assistant" | "dashboard" | "ecosystem" | "workflow" | "pipeline";
 
 export type ProjectSnippet = { title: string; lang: string; code: string; note?: string };
@@ -20,7 +25,7 @@ export type Project = {
   classification: "CONCEPT / INDEPENDENT PROTOTYPE" | "PROFESSIONAL WORK" | "EXPERIMENTAL PROTOTYPE";
   year: string;
   demo: DemoId;
-  relatedSolution: string;
+  relatedSolution: SolutionVisualId;
   /** Plain-language situation: who this is for and what their day looks like. */
   context: string;
   problem: string[];
@@ -31,7 +36,13 @@ export type Project = {
   measures: string[];
 };
 
-export const projects: Project[] = [
+/** The part of a project that is translated (src/content/<lang>/projects.ts), by slug. Code samples stay as they are. */
+export type ProjectText = Pick<Project, "title" | "category" | "short" | "outcome" | "context" | "problem" | "solution" | "architecture" | "value" | "measures"> & {
+  /** Heading and text of each implementation note, in the same order as in the original. */
+  implementation: Array<[heading: string, body: string]>;
+};
+
+const projects: Project[] = [
   {
     slug: "intelligent-erp-integration-framework",
     number: "01",
@@ -670,4 +681,13 @@ SELECT source, external_id, dq_issue, _loaded_at FROM checked WHERE dq_issue IS 
   },
 ];
 
-export const getProject = (slug: string) => projects.find((p) => p.slug === slug);
+export const projectSlugs = projects.map((p) => p.slug);
+
+const texts: Partial<Record<Lang, Record<string, ProjectText>>> = { sl, ru };
+
+/** All projects in a language, in the order of the originals. */
+export const getProjects = (lang: Lang): Project[] =>
+  projects.map((p) => {
+    const t = texts[lang]?.[p.slug];
+    return t ? { ...p, ...t, implementation: p.implementation.map((im, i) => ({ ...im, heading: t.implementation[i][0], body: t.implementation[i][1] })) } : p;
+  });

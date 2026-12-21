@@ -1,24 +1,57 @@
 import { ArrowRight, Bot, Database, KeyRound, MessagesSquare, Wrench } from "lucide-react";
+import { getT } from "@/i18n/server";
 import { cn } from "@/lib/utils";
 
-const STEPS = [
-  { icon: MessagesSquare, title: "Where people ask", text: "A chat window, Microsoft Teams or the ERP itself.", tech: "MCP host", link: "asks the model" },
-  { icon: Bot, title: "The assistant", text: "Understands the question, picks a tool and writes the answer.", tech: "LLM + MCP client", link: "requests a tool" },
-  { icon: Wrench, title: "Approved tools", text: "A short list of typed tools. Anything that writes data needs your approval.", tech: "MCP server", link: "checks access", strong: true },
-  { icon: KeyRound, title: "Permission check", text: "A dedicated identity with the least privilege the tools need.", tech: "Microsoft Entra ID", link: "reads data" },
-  { icon: Database, title: "Business Central", text: "Standard API endpoints — orders, customers, items.", tech: "API v2.0 · OData v4" },
-];
+const ICONS = [MessagesSquare, Bot, Wrench, KeyRound, Database];
+/** The approved tools: the step that makes it safe. */
+const STRONG = 2;
+
+const TEXT = {
+  en: {
+    note: "{t.note}",
+    steps: [
+      { title: "Where people ask", text: "A chat window, Microsoft Teams or the ERP itself.", tech: "MCP host", link: "asks the model" },
+      { title: "The assistant", text: "Understands the question, picks a tool and writes the answer.", tech: "LLM + MCP client", link: "requests a tool" },
+      { title: "Approved tools", text: "A short list of typed tools. Anything that writes data needs your approval.", tech: "MCP server", link: "checks access" },
+      { title: "Permission check", text: "A dedicated identity with the least privilege the tools need.", tech: "Microsoft Entra ID", link: "reads data" },
+      { title: "Business Central", text: "Standard API endpoints — orders, customers, items.", tech: "API v2.0 · OData v4", link: "" },
+    ],
+  },
+  sl: {
+    note: "Model nikoli nima poverilnic in ERP‑ja ne kliče neposredno. Zahteva lahko le orodja, ki jih ponuja strežnik.",
+    steps: [
+      { title: "Kjer ljudje vprašajo", text: "Okno za klepet, Microsoft Teams ali sam ERP.", tech: "Gostitelj MCP", link: "vpraša model" },
+      { title: "Pomočnik", text: "Razume vprašanje, izbere orodje in napiše odgovor.", tech: "LLM + odjemalec MCP", link: "zahteva orodje" },
+      { title: "Odobrena orodja", text: "Kratek seznam opisanih orodij. Kar piše podatke, potrebuje vašo odobritev.", tech: "Strežnik MCP", link: "preveri dostop" },
+      { title: "Preverjanje pravic", text: "Posebna identiteta z najmanjšimi pravicami, ki jih orodja potrebujejo.", tech: "Microsoft Entra ID", link: "bere podatke" },
+      { title: "Business Central", text: "Standardne točke API: naročila, stranke, artikli.", tech: "API v2.0 · OData v4", link: "" },
+    ],
+  },
+  ru: {
+    note: "Модель не получает учётных данных и не обращается к ERP напрямую: она может только запросить инструменты, которые предлагает сервер.",
+    steps: [
+      { title: "Где спрашивают люди", text: "Окно чата, Microsoft Teams или сама ERP.", tech: "Хост MCP", link: "спрашивает модель" },
+      { title: "Помощник", text: "Понимает вопрос, выбирает инструмент и пишет ответ.", tech: "LLM + клиент MCP", link: "просит инструмент" },
+      { title: "Разрешённые инструменты", text: "Короткий список описанных инструментов. Всё, что меняет данные, требует вашего согласия.", tech: "Сервер MCP", link: "проверяет доступ" },
+      { title: "Проверка прав", text: "Отдельная учётная запись с минимальными правами, нужными инструментам.", tech: "Microsoft Entra ID", link: "читает данные" },
+      { title: "Business Central", text: "Стандартные точки API: заказы, клиенты, товары.", tech: "API v2.0 · OData v4", link: "" },
+    ],
+  },
+};
 
 /** How an assistant reaches ERP data through MCP — a left-to-right flow that stacks on small screens. */
 export function McpDiagram() {
+  const t = getT(TEXT);
   return (
     <figure className="rounded-2xl border border-line bg-sunken/50 p-4 sm:p-6">
       <ol className="grid grid-cols-1 gap-3 lg:grid-cols-5 lg:gap-6">
-        {STEPS.map((s, i) => (
+        {t.steps.map((s, i) => {
+          const Icon = ICONS[i];
+          return (
           <li key={s.title} className="relative flex flex-col lg:flex-row lg:items-stretch">
-            <div className={cn("flex flex-1 flex-col rounded-xl border bg-elevated p-4", s.strong ? "border-fg/30 shadow-[0_0_0_3px_color-mix(in_oklab,var(--fg)_6%,transparent)]" : "border-line")}>
-              <span className={cn("mb-3 flex size-8 items-center justify-center rounded-lg", s.strong ? "bg-fg text-bg" : "bg-sunken text-fg2")}>
-                <s.icon size={16} />
+            <div className={cn("flex flex-1 flex-col rounded-xl border bg-elevated p-4", i === STRONG ? "border-accent/50 shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_12%,transparent)]" : "border-line")}>
+              <span className={cn("mb-3 flex size-8 items-center justify-center rounded-lg", i === STRONG ? "bg-accent-fill text-on-accent" : "bg-sunken text-fg2")}>
+                <Icon size={16} />
               </span>
               <p className="text-[0.9375rem] font-semibold leading-snug tracking-[-0.01em]">{s.title}</p>
               <p className="mt-1.5 flex-1 text-[0.8125rem] leading-relaxed text-fg2">{s.text}</p>
@@ -33,10 +66,11 @@ export function McpDiagram() {
               </div>
             )}
           </li>
-        ))}
+          );
+        })}
       </ol>
       <figcaption className="mt-5 text-center text-[0.8125rem] text-muted">
-        The model never holds credentials or calls the ERP directly — it can only ask for the tools the server offers.
+        {t.note}
       </figcaption>
     </figure>
   );

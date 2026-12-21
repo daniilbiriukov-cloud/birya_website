@@ -22,7 +22,7 @@ type Props = {
 };
 
 /** Accessible custom listbox (WAI-ARIA select-only combobox pattern). */
-export function Dropdown({ label, hint, name, options, value, onChange, placeholder = "Select…", required, invalid, describedBy, className }: Props) {
+export function Dropdown({ label, hint, name, options, value, onChange, placeholder = "…", required, invalid, describedBy, className }: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(Math.max(0, options.findIndex((o) => o.value === value)));
@@ -116,7 +116,7 @@ export function Dropdown({ label, hint, name, options, value, onChange, placehol
         onKeyDown={onKeyDown}
         className={cn(
           "flex w-full items-center justify-between rounded-xl border bg-bg/60 px-4 py-3 text-left text-[1rem] outline-none transition-[border-color,box-shadow]",
-          invalid ? "border-negative" : open ? "border-fg/50 shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_14%,transparent)]" : "border-line-strong/70 hover:border-line-strong",
+          invalid ? "border-negative" : open ? "border-accent shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_22%,transparent)]" : "border-line-strong/70 hover:border-line-strong",
           selected ? "text-fg" : "text-subtle",
         )}
       >

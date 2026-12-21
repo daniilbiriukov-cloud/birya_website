@@ -2,6 +2,8 @@
 
 import { useMemo } from "react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { useLang, useT } from "@/i18n/client";
+import { LOCALE } from "@/i18n/config";
 import { useTheme, readCssVars } from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
 
@@ -50,15 +52,39 @@ export const axisTick = (c: ChartColors) => ({ fill: c.axis, fontSize: 11, fontF
 
 /* ── Formatting ─────────────────────────────────────────────────────────────── */
 
-export const eur = (v: number, digits = 1) => {
-  const a = Math.abs(v);
-  if (a >= 1e6) return `€${(v / 1e6).toFixed(digits)}M`;
-  if (a >= 1e3) return `€${(v / 1e3).toFixed(a >= 1e5 ? 0 : digits)}K`;
-  return `€${v.toFixed(0)}`;
+const UNITS = {
+  en: { money: (v: string, big: "M" | "K" | "") => `€${v}${big}`, pct: "%", pts: " pts" },
+  sl: { money: (v: string, big: "M" | "K" | "") => `${v}${big === "M" ? "\u00a0mio" : big === "K" ? "\u00a0tis." : ""}\u00a0€`, pct: "\u00a0%", pts: "\u00a0o.\u00a0t." },
+  ru: { money: (v: string, big: "M" | "K" | "") => `${v}${big === "M" ? "\u00a0млн" : big === "K" ? "\u00a0тыс." : ""}\u00a0€`, pct: "\u00a0%", pts: "\u00a0п.\u00a0п." },
 };
-export const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
-export const signedPct = (v: number, digits = 1) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(digits)}%`;
-export const signedPts = (v: number, digits = 1) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(digits)} pts`;
+
+/** Number formats in the language of the page: €4.8M / 4,8 mio € / 4,8 млн € */
+export function useFormat() {
+  const lang = useLang();
+  return useMemo(() => {
+    const u = UNITS[lang];
+    const num = (v: number, digits = 0) => v.toLocaleString(LOCALE[lang], { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    const sign = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
+    return {
+      num,
+      eur: (v: number, digits = 1) => {
+        const a = Math.abs(v);
+        return a >= 1e6 ? u.money(num(v / 1e6, digits), "M") : a >= 1e3 ? u.money(num(v / 1e3, a >= 1e5 ? 0 : digits), "K") : u.money(num(v), "");
+      },
+      pct: (v: number, digits = 1) => `${num(v * 100, digits)}${u.pct}`,
+      signedPct: (v: number, digits = 1) => `${sign(v)}${num(Math.abs(v * 100), digits)}${u.pct}`,
+      signedPts: (v: number, digits = 1) => `${sign(v)}${num(Math.abs(v * 100), digits)}${u.pts}`,
+      percent: u.pct,
+      points: u.pts,
+    };
+  }, [lang]);
+}
+
+const TEXT = {
+  en: { display: "Display as", chart: "Chart", table: "Table", trend: "trend over the last 12 months" },
+  sl: { display: "Prikaz", chart: "Graf", table: "Tabela", trend: "gibanje v zadnjih 12 mesecih" },
+  ru: { display: "Вид", chart: "График", table: "Таблица", trend: "динамика за 12 месяцев" },
+};
 
 /* ── Window chrome ──────────────────────────────────────────────────────────── */
 
@@ -129,7 +155,7 @@ export function Segmented<T extends string>({
             className={cn(
               "whitespace-nowrap rounded-md font-medium transition-[background-color,color,box-shadow] duration-200",
               size === "sm" ? "px-2.5 py-1 text-[0.75rem]" : "px-3 py-1.5 text-[0.8125rem]",
-              on ? "bg-elevated text-fg shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--line)]" : "text-muted hover:text-fg",
+              on ? "bg-accent-fill text-on-accent" : "text-muted hover:text-fg",
             )}
           >
             {o.label}
@@ -242,14 +268,15 @@ export function LegendItem({ color, label, kind = "line" }: { color: string; lab
 }
 
 /** Signed change with direction icon — colour encodes good/bad, the sign and icon carry it without colour. */
-export function Delta({ value, good = "up", format = signedPct, className }: { value: number; good?: "up" | "down"; format?: (v: number) => string; className?: string }) {
+export function Delta({ value, good = "up", format, className }: { value: number; good?: "up" | "down"; format?: (v: number) => string; className?: string }) {
+  const { signedPct } = useFormat();
   const flat = Math.abs(value) < 0.0005;
   const positive = good === "up" ? value > 0 : value < 0;
   const Icon = flat ? Minus : value > 0 ? ArrowUpRight : ArrowDownRight;
   return (
     <span className={cn("inline-flex items-center gap-0.5 font-medium tabular-nums", flat ? "text-muted" : positive ? "text-positive" : "text-negative", className)}>
       <Icon size={14} strokeWidth={2} aria-hidden />
-      {format(value)}
+      {(format ?? signedPct)(value)}
     </span>
   );
 }
@@ -294,6 +321,7 @@ export function StatTile({
   trend: number[];
   colors: ChartColors;
 }) {
+  const t = useT(TEXT);
   return (
     <div className="flex min-w-0 flex-col justify-between gap-4 rounded-xl border border-line bg-elevated p-4 sm:p-5">
       <p className="text-[0.8125rem] font-medium text-muted">{label}</p>
@@ -307,7 +335,7 @@ export function StatTile({
             </span>
           </p>
         </div>
-        <Sparkline values={trend} colors={colors} label={`${label}, last 12 months trend`} />
+        <Sparkline values={trend} colors={colors} label={`${label}, ${t.trend}`} />
       </div>
     </div>
   );
@@ -347,15 +375,16 @@ function LegendKey({ color, kind = "line" }: { color: string; kind?: "line" | "d
 /* ── Chart ↔ table switch (every chart has a table view) ────────────────────── */
 
 export function ViewSwitch({ value, onChange }: { value: "chart" | "table"; onChange: (v: "chart" | "table") => void }) {
+  const t = useT(TEXT);
   return (
     <Segmented
       size="sm"
-      label="Display as"
+      label={t.display}
       value={value}
       onChange={onChange}
       options={[
-        { id: "chart", label: "Chart" },
-        { id: "table", label: "Table" },
+        { id: "chart", label: t.chart },
+        { id: "table", label: t.table },
       ]}
     />
   );

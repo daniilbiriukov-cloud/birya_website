@@ -6,7 +6,7 @@ excerpt: "Manual work rarely appears as a line in the budget. It hides in handli
 tags: [Automation, AI, Process mapping, ROI]
 ---
 
-Manual business processes are rarely a budget item. Nobody approves "€70,000 per year for re-typing invoices". The cost is spread across many people, a few minutes at a time, and absorbed as "how things are done". That is exactly why it is so persistent — and why it is worth measuring properly before deciding what to automate.
+Manual business processes are rarely a budget item. Nobody approves "€70,000 per year for re-typing invoices". <Key>The cost is spread across many people, a few minutes at a time</Key>, and absorbed as "how things are done". That is exactly why it is so persistent — and why it is worth measuring properly before deciding what to automate.
 
 This article covers how to make that cost visible, how to choose automation candidates, where AI genuinely helps, and how to calculate and track the return without fooling yourself.
 
@@ -31,7 +31,7 @@ Process documentation usually describes the happy path. Real processes are mostl
 
 <FlowDiagram steps={["Email arrives", "Download PDF", "Re-type into ERP", "Chase PO owner", "Approval", "Post"]} highlight={[2, 3]} caption="A typical as-is invoice flow. The highlighted steps carry most of the time and most of the errors." />
 
-The map almost always reveals that a small number of steps account for most of the effort. Those are the candidates.
+The map almost always reveals that <Key>a small number of steps account for most of the effort</Key>. Those are the candidates.
 
 ## Choosing what to automate
 
@@ -45,7 +45,7 @@ Good automation candidates share five characteristics:
 | Stable | Processes that change monthly make automation expensive to maintain. |
 | Costly errors | Automation with validation reduces risk, not just time. |
 
-Processes that fail most of these tests may still benefit from *redesign* — removing a step entirely is better than automating it.
+Processes that fail most of these tests may still benefit from *redesign* — <Key>removing a step entirely is better than automating it</Key>.
 
 ## Where AI genuinely helps
 
@@ -56,7 +56,7 @@ But AI output is probabilistic. The reliable pattern pairs it with deterministic
 <FlowDiagram steps={["Classify", "AI extraction", "Rule validation", "Confidence & risk routing", "Human approval", "Post"]} highlight={[1, 4]} caption="AI reads; rules check; people decide where it matters." />
 
 - **Validation** checks every extracted field against facts: does the purchase order exist, do net and VAT add up to the total, is this invoice number new?
-- **Routing** uses confidence and risk. Low-confidence fields go to review. High-risk events — such as a change of supplier bank details — always go to a person, regardless of how confident the model is.
+- **Routing** uses confidence and risk. Low-confidence fields go to review. High-risk events — such as a change of supplier bank details — <Key>always go to a person, regardless of how confident the model is</Key>.
 - **Audit** records what the AI proposed and what the person decided.
 
 ## An ROI methodology you can defend
@@ -118,6 +118,6 @@ These metrics also guide improvement. If one supplier's invoices cause most exce
 
 The cost of manual processes is real but diffuse, so it is easy to underestimate — and just as easy to overstate the benefit of automating it. A disciplined approach maps the real process, sizes the cost with measured inputs, applies AI where input is unstructured, keeps deterministic validation and human judgement in the loop, and tracks outcomes honestly.
 
-Done this way, automation does not just save time. It makes the process more reliable than it was when people did everything by hand.
+Done this way, automation does not just save time. <Key>It makes the process more reliable than it was when people did everything by hand.</Key>
 
 *Try the [Intelligent Workflow Automation](/work/intelligent-workflow-automation) demonstration to see confidence and risk routing in action.*

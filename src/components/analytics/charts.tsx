@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart as RLineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cn } from "@/lib/utils";
 import { Counter } from "@/components/ui/Counter";
-import { LegendItem, TooltipBox, axisTick, useChartColors, type ChartColors } from "./ui";
+import { LegendItem, TooltipBox, axisTick, useChartColors, useFormat, type ChartColors } from "./ui";
 
-/* Compact chart primitives shared by the Workforce view and LAB 004.
+/* Compact chart primitives shared by the Workforce view.
    Same visual language as the Business Performance dashboard: 2px lines,
    hairline grid, prior/baseline series in the context grey, reference series dashed. */
 
@@ -22,7 +22,7 @@ export function LineChart({
   series,
   labels,
   height = 220,
-  format = (v: number) => v.toLocaleString("en-GB"),
+  format: custom,
   min,
   className,
 }: {
@@ -30,10 +30,11 @@ export function LineChart({
   labels: string[];
   height?: number;
   format?: (v: number) => string;
-  area?: boolean;
   min?: number;
   className?: string;
 }) {
+  const { num } = useFormat();
+  const format = custom ?? num;
   const c = useChartColors();
   const data = labels.map((l, i) => Object.fromEntries([["label", l], ...series.map((s, si) => [`s${si}`, s.values[i]])]));
   const all = series.flatMap((s) => s.values);
@@ -49,7 +50,7 @@ export function LineChart({
           ))}
         </div>
       )}
-      <div style={{ height }} role="img" aria-label={`Line chart: ${series.map((s) => s.name).join(", ")}, ${labels[0]} to ${labels[labels.length - 1]}`}>
+      <div style={{ height }} role="img" aria-label={`${series.map((s) => s.name).join(", ")}, ${labels[0]} – ${labels[labels.length - 1]}`}>
         <ResponsiveContainer width="100%" height="100%">
           <RLineChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke={c.grid} />
@@ -92,7 +93,7 @@ export function LineChart({
 /** Horizontal bar list — the bar is the hit target; selecting can cross-filter. */
 export function BarList({
   items,
-  format = (v: number) => v.toLocaleString("en-GB"),
+  format: custom,
   highlight,
   onSelect,
 }: {
@@ -101,6 +102,8 @@ export function BarList({
   highlight?: string | null;
   onSelect?: (key: string) => void;
 }) {
+  const { num } = useFormat();
+  const format = custom ?? num;
   const max = Math.max(...items.map((i) => i.value), 1);
   return (
     <ul className="space-y-1">
@@ -137,18 +140,20 @@ export function ColumnChart({
   labels,
   series,
   height = 200,
-  format = (v: number) => v.toLocaleString("en-GB"),
+  format: custom,
 }: {
   labels: string[];
   series: Series[];
   height?: number;
   format?: (v: number) => string;
 }) {
+  const { num } = useFormat();
+  const format = custom ?? num;
   const c = useChartColors();
   const [hover, setHover] = useState<number | null>(null);
   const data = labels.map((l, i) => Object.fromEntries([["label", l], ...series.map((s, si) => [`s${si}`, s.values[i]])]));
   return (
-    <div style={{ height: height + 28 }} role="img" aria-label={`Column chart: ${series.map((s) => s.name).join(", ")}`}>
+    <div style={{ height: height + 28 }} role="img" aria-label={series.map((s) => s.name).join(", ")}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 6, right: 4, bottom: 0, left: 0 }} barCategoryGap="28%" onMouseLeave={() => setHover(null)}>
           <CartesianGrid vertical={false} stroke={c.grid} />
@@ -187,11 +192,13 @@ export function ColumnChart({
 
 /** Ring gauge for a percentage. */
 export function Ring({ value, label, size = 120 }: { value: number; label: string; size?: number }) {
+  const { pct } = useFormat();
+  const shown = pct(value / 100, 0);
   const r = 42;
   const circ = 2 * Math.PI * r;
   return (
     <div className="flex items-center gap-5">
-      <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={`${label}: ${value.toFixed(0)}%`}>
+      <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={`${label}: ${shown}`}>
         <circle cx="50" cy="50" r={r} fill="none" stroke="var(--viz-grid)" strokeWidth="7" />
         <circle
           cx="50"
@@ -207,7 +214,7 @@ export function Ring({ value, label, size = 120 }: { value: number; label: strin
           style={{ transition: "stroke-dashoffset 1s cubic-bezier(.16,1,.3,1)" }}
         />
         <text x="50" y="56" textAnchor="middle" fill="var(--fg)" style={{ fontFamily: "var(--font-sans)", fontSize: 18, fontWeight: 600 }}>
-          {value.toFixed(0)}%
+          {shown}
         </text>
       </svg>
       <p className="max-w-[11rem] text-[0.8125rem] leading-snug text-fg2">{label}</p>
@@ -215,7 +222,7 @@ export function Ring({ value, label, size = 120 }: { value: number; label: strin
   );
 }
 
-/** Compact stat tile used inside the Workforce view and LAB 004. */
+/** Compact stat tile used inside the Workforce view. */
 export function Kpi({
   label,
   value,
@@ -235,6 +242,7 @@ export function Kpi({
   deltaGood?: "up" | "down";
   hint?: string;
 }) {
+  const { num } = useFormat();
   const good = delta === undefined ? null : deltaGood === "up" ? delta >= 0 : delta <= 0;
   const flat = delta !== undefined && Math.abs(delta) < 0.05;
   return (
@@ -246,8 +254,8 @@ export function Kpi({
       {delta !== undefined && (
         <p className={cn("mt-2 text-[0.75rem] font-medium tabular-nums", flat ? "text-muted" : good ? "text-positive" : "text-negative")}>
           {flat ? "—" : delta > 0 ? "↗" : "↘"} {delta > 0 ? "+" : delta < 0 ? "−" : ""}
-          {Math.abs(delta).toFixed(1)}
-          <span className="font-normal text-muted">{hint ?? " vs prior"}</span>
+          {num(Math.abs(delta), 1)}
+          <span className="font-normal text-muted">{hint}</span>
         </p>
       )}
     </div>

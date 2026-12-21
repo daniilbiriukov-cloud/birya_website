@@ -1,10 +1,10 @@
 # BIRYA® — Engineering intelligence into business.
 
-Website and BIRYA LAB for **BIRYA**, an independent technology engineering & AI consultancy founded by Daniil Biriukov.
+Website for **BIRYA**, an independent technology engineering & AI consultancy founded by Daniil Biriukov.
 
-Built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, GSAP + ScrollTrigger, Motion (Framer Motion), Lenis, OGL (custom GLSL), Recharts, Shiki and MDX.
+Built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Motion, Lenis, Recharts, Shiki and MDX.
 
-Visual identity 2.0: a warm monochrome system with a full light/dark theme and an interactive generative gradient as the signature.
+Three languages (English, Slovenian, Russian), a light and a dark theme, one still gradient behind every page, dark green as the only accent.
 
 ---
 
@@ -24,6 +24,7 @@ Requires Node.js 20.9+ (tested on Node 22).
 | `npm run build` / `npm start` | Production build / server |
 | `npm run typecheck` | TypeScript check |
 | `npm run export:static` | Static export to `./out` without the contact API (for static hosts) |
+| `npm run share:images` | Remakes the link preview pictures `public/og/{en,sl,ru}.jpg` from the running dev site |
 | `npm run brand:assets` | Regenerates the SVG logo files in `public/brand` and `src/app/icon.svg` |
 
 ---
@@ -61,28 +62,44 @@ The rate limiter is in-memory (per server instance). For high traffic, swap it f
 
 | What | Where |
 | --- | --- |
-| Founder portrait | Add e.g. `public/images/daniil-biriukov.jpg`, then set `site.founder.portrait` in `src/data/site.ts`. Until then a designed placeholder frame is shown. |
+| Founder portrait | `public/images/daniil-biriukov.jpg`, set in `site.founder` in `src/data/site.ts`. |
 | LinkedIn / GitHub URLs | `site.socials` in `src/data/site.ts`. Empty entries are hidden, so no dead links appear. |
 | Email address | `site.email` — `hello@birya.dev` is a proposed placeholder. |
 | Site URL | `NEXT_PUBLIC_SITE_URL` (metadata, sitemap, Open Graph). |
 
 ---
 
-## Editing content
+## Languages
 
-All content is data or MDX — no copy is buried in components.
+| Language | Address | Texts |
+| --- | --- | --- |
+| English (default) | `/about` | `src/data`, `src/content/articles` |
+| Slovenian | `/sl/about` | `src/content/sl`, plus the `sl` entries described below |
+| Russian | `/ru/about` | `src/content/ru`, plus the `ru` entries described below |
+
+- **Short texts stand next to the component that shows them**, in an object `TEXT = { en, sl, ru }`. Client components read it with `useT(TEXT)` (`@/i18n/client`), server components with `getT(TEXT)` (`@/i18n/server`). A missing translation is a type error, so `npm run typecheck` finds it.
+- **Long texts** (case studies, solutions, articles) have one file per language: `src/content/sl/…`, `src/content/ru/…`. An article without a translation is shown in English.
+- **Links** use `Link` from `@/i18n/Link`; write `/about` and it leads to the same language.
+- **Key words of a headline** stand between asterisks: `"Technology is valuable when it *solves something.*"`.
+- **Routes** are thin: `src/app/(en)` and `src/app/[lang]` both render the pages from `src/views`. The switch in the header opens the same page, at the same place, in the other language.
+- In Slovenian, abbreviations with an ending (API‑ji, ERP‑ja) use a non-breaking hyphen (U+2011), so they never split over two lines.
+
+---
+
+## Editing content
 
 ```
 src/data/
-  site.ts           name, taglines, email, socials, portrait, navigation
-  solutions.ts      the six capabilities (copy, stack, examples, architecture)
+  site.ts           headline, intro, e-mail, socials, portrait, menu names
+  solutions.ts      the six capabilities
   projects.ts       six case studies: problem, solution, architecture, code, value
-  technologies.ts   tech ecosystem with honest practice levels
-  process.ts        engineering process + philosophy principles
+  technologies.ts   technologies with honest practice levels
+  process.ts        how we work + principles
   about.ts          biography, timeline, education, expertise
-  lab.ts            BIRYA LAB experiments + lab journal notes
-  sample/erp.ts     fictional ERP dataset used by the demos
-src/content/articles/*.mdx   journal articles
+  photos.ts         pictures: which one goes where, alt text
+  sample/erp.ts     fictional ERP data used by the demos
+src/content/articles/*.mdx            journal, English
+src/content/{sl,ru}/                  translations of articles, case studies and solutions
 ```
 
 ### Writing an article
@@ -105,11 +122,13 @@ Text, lists, tables, and fenced code blocks (al, python, typescript, json, sql, 
 <Callout title="Note">Highlighted aside.</Callout>
 ```
 
+Put translations under the same file name into `src/content/sl/articles` and `src/content/ru/articles`.
+
 Reading time, table of contents (from `##` headings), related articles and the sitemap entry are generated automatically. Code is highlighted at build time with Shiki using a custom BIRYA theme and a bundled AL grammar.
 
 ### Adding a case study
 
-Add an entry to `projects` in `src/data/projects.ts`. Keep `classification` honest — use `"PROFESSIONAL WORK"` only for verified work. To attach an interactive demo, set `demo` to one of the existing ids or add a component and register it in `src/components/case-studies/CaseStudyDemo.tsx`.
+Add an entry to `src/data/projects.ts` and its translations to `src/content/{sl,ru}/projects.ts`. Keep `classification` honest — use `"PROFESSIONAL WORK"` only for verified work. To attach an interactive demo, set `demo` to one of the existing ids or add a component and register it in `src/components/case-studies/CaseStudyDemo.tsx`.
 
 ---
 
@@ -117,51 +136,57 @@ Add an entry to `projects` in `src/data/projects.ts`. Keep `classification` hone
 
 ```
 src/
-  app/                      routes (App Router)
-    page.tsx                homepage
-    solutions/ work/[slug]/ about/ journal/[slug]/ contact/
-    lab/ lab/[slug]/ lab/journal/ brand/
+  app/
+    (en)/                   English routes
+    [lang]/                 the same routes for /sl and /ru
+    global-not-found.tsx    404 for every address and language
     api/contact/route.ts    Resend endpoint
-    sitemap.ts robots.ts manifest.ts opengraph-image.tsx icon.svg apple-icon.png
+    fonts.ts viewport.ts sitemap.ts robots.ts manifest.ts icon.svg apple-icon.png
+  views/          the pages themselves, shared by all languages
+  i18n/           languages, Link, useT / getT, page metadata
   components/
-    brand/        WolfMark, Wordmark, Logo, WolfConstruct (line/node assembly)
-    shaders/      GradientBackground (signature), ShaderCanvas (OGL), GLSL programs
-    layout/       Header (+ ThemeToggle, mobile menu), Footer, Loader, SmoothScroll, PageHeader
-    hero/         Hero on the generative gradient
-    home/         ValueProps, SystemMap (layered capabilities), Philosophy, LabTeaser, JournalTeaser
-    solutions/    SolutionsExplorer (expandable editorial rows) + SVG illustrations
+    brand/        WolfMark, Wordmark, Logo, WolfConstruct
+    layout/       Shell (everything around a page), Header, LangSwitch, ThemeToggle, Footer, Loader, SmoothScroll
+    hero/         Hero, Emblems (the turning gears and the wolf inside the headline)
+    home/         ValueProps, SystemMap, AutopilotSection, Philosophy, JournalTeaser
+    live/         LivePanel and its canvas scenes: autopilot (home page), circuit (solutions page)
+    solutions/    SolutionsExplorer + SVG illustrations
     case-studies/ WorkList, ProjectPreview (mini product UIs), CaseStudyDemo (lazy loader)
     diagrams/     ImportFramework, Ecosystem, DataPipeline, McpDiagram
     ai-demos/     AssistantSim (+ deterministic tool router), DocumentWorkflow
-    analytics/    BusinessDashboard, ExecutivePlatform, HrDashboard, DataIntelligence,
-                  business-data (fictional model), ui (theme-aware chart kit), charts
-    lab/          ErpIntelligence, WorkflowEditor, GenerativeGallery, ExperimentPreview …
-    journal/      MDX renderer + components, ArticleCover, TOC, reading progress
-    contact/      ContactForm (custom accessible listbox), ContactSection
-    ui/           Reveal, MagneticButton, SectionHeader, FlowSteps, Dropdown, Code (Shiki), JsonView …
+    analytics/    dashboards, fictional model, chart kit
+    journal/      MDX renderer + components, ArticleCover, contents, reading progress
+    contact/      ContactForm, ContactSection
+    ui/           Button, Glide, Mark, Photo, Reveal, SectionHeader, Dropdown, Code (Shiki) …
   data/  content/  lib/  hooks/  styles/  fonts/
+scripts/          share images, logo files, static export, picture sources
 ```
 
 ### Design system & themes
 
 Everything is driven by CSS custom properties in `src/styles/globals.css`: `:root` holds the light theme, `[data-theme="dark"]` the dark one, and `@theme inline` maps them to Tailwind colours (`bg`, `elevated`, `sunken`, `line`, `fg`, `fg2`, `muted`, `accent`, `positive`, `negative`, `caution`, `warm` …). Components never hard-code colours, so one set of components serves both themes.
 
-- **Palette** — warm white `#F7F7F4`, white, light grey `#EAEAE7`, stone `#C9C9C4`, medium grey `#858680`, graphite `#353633`, charcoal `#20211F`, near-black `#111210`. Colour lives in the gradient (`--g-base`, `--g-1` … `--g-6`: pearl, silver, lavender, pale blue, beige, blue-grey), not in the UI.
-- **Theme switch** — `src/lib/theme.ts`. A tiny inline script (`src/lib/boot-scripts.ts`) sets `data-theme` before first paint from the saved choice (`localStorage["birya-theme"]`) or, on a first visit, from the OS setting — so there is no flash. Switching uses the View Transitions API where available (a short cross-fade class otherwise). While no choice is saved, the site follows OS changes live.
+- **Colour** — black, white and grey carry the site. Green marks what matters: the chosen menu item, links, results. `--accent` for text and lines, `--accent-fill` for surfaces (with `--on-accent` on top); each theme has its own pair, both readable.
+- **Marked words** — the key word of a headline is reversed out of a solid block (`ui/Mark.tsx`).
+- **Menu and buttons** — the thumb behind the chosen item stretches towards the new one and settles (`ui/Glide.tsx`: menu, language, theme). Buttons fill with green from below while the label rolls over (`ui/Button.tsx`).
+- **Key sentences** — in an article, wrap the one sentence of a section worth remembering in `<Key>…</Key>`.
+- **Theme switch** — `src/lib/theme.ts`. A tiny inline script (`src/lib/boot-scripts.ts`) sets `data-theme` before first paint: dark by default, light if the visitor chose it (`localStorage["birya-theme"]`). With View Transitions the new theme opens as a disc from the switch; otherwise colours cross-fade.
 - **Charts** — `src/components/analytics/ui.tsx` reads the `--viz-*` tokens for the active theme (`useChartColors`), so Recharts redraws in the right colours when the theme changes. The five categorical data colours were checked for colour-blind separation, chroma and contrast on both chart surfaces; the dark steps are selected, not inverted.
 - **Code** — Shiki renders dual themes (`birya-light` / `birya-dark`) and CSS picks one, so code blocks switch with the site.
 
-**Typography.** The brief specifies General Sans or Satoshi for headlines. Their licence/download (Fontshare) couldn't be fetched from the build environment, so **Instrument Sans** (OFL) is used as the stand-in, with Inter for body text and IBM Plex Mono for small annotations — all self-hosted via `next/font/local`, no external requests. To switch: download General Sans (or Satoshi) from fontshare.com, add the variable `woff2` to `src/fonts/`, and point the `display` font in `src/app/layout.tsx` at it (the comment there shows how). Nothing else changes, because components use `font-display`.
+**Typography.** Headlines: Instrument Sans (Latin) and Onest (Russian, because Instrument Sans has no Cyrillic). Text: Inter. Small annotations: IBM Plex Mono. All are open fonts, self-hosted through `src/app/fonts.ts`; a visitor downloads only the parts their language needs.
 
-### The signature gradient
+### The backdrop
 
-`GradientBackground` paints a CSS fallback first, then lazily mounts `ShaderCanvas` with the `PEARL` program from `src/components/shaders/programs.ts` when the section approaches the viewport. The shader blends five soft colour fields through a double domain warp and slow fbm noise. The pointer is followed with inertia (`follow`), so the cursor nudges the whole composition rather than dragging a spotlight; a smoothed velocity adds a gentle swirl. Colours come from the theme tokens and cross-fade when the theme changes. Grain is a static CSS SVG-noise overlay (`.grain`) — fine, monochrome and flicker-free.
+One still picture, made from the gradient chosen for the site: `src/styles/img/backdrop-{dark,light}.webp`, together about 20 KB. It is at full strength behind the home headline, quieter on inner pages, and steps back while you scroll, so text keeps its contrast (`--veil-top` and `@keyframes veil` in `globals.css`). A very light grain, part of the original, keeps the soft transitions free of steps; to remove it, delete `.backdrop::after`.
 
-Performance: reduced render resolution with a capped pixel ratio (lower on mobile, where the composition drifts on its own), rendering pauses off-screen and in background tabs, a single still frame under `prefers-reduced-motion`, the CSS fallback when WebGL is unavailable, and the GL context is released on unmount. It is used on the homepage hero, one statement band, the Lab intro and closing band, the contact section and the 404 page — not behind every section.
+### Pictures
+
+One series of still lifes rendered for BIRYA: graphite, metal, one green part, always the same light. No stock photos. Files are in `public/images/photos`, alt texts and placement in `src/data/photos.ts`, the 3D sources in `scripts/pictures`. To replace one, put a new file with the same name in place and update its alt text.
 
 ### Motion
 
-Hero intro is pure CSS (first paint is already choreographed, works without JS). Scroll reveals use GSAP ScrollTrigger; component transitions use Motion; smooth scrolling uses Lenis (disabled for reduced motion and touch). A custom cursor was intentionally **not** added: it would not improve usability, so the native cursor is kept.
+The hero intro is pure CSS. Scroll reveals are CSS transitions started by one shared IntersectionObserver (`ui/Reveal.tsx`); hidden states apply only when scripts run. Page changes use React's `<ViewTransition>` (`components/layout/PageTransition.tsx`). Component transitions use Motion, smooth scrolling uses Lenis (off for reduced motion and touch). The native cursor is kept.
 
 ---
 
@@ -171,12 +196,11 @@ Hero intro is pure CSS (first paint is already choreographed, works without JS).
 - Every demo is labelled as simulated and runs on fictional sample data ("Arden Industrial", "Arden Group", "Meridian Group"). No employer data is used.
 - The AI assistant is a deterministic router with Business Central–shaped responses — it shows concise execution logs, not private model reasoning, and write actions stop at an approval gate.
 - Technology levels ("Applied professionally / Working knowledge / R&D") describe the founder's practice, not BIRYA production delivery. Adjust them in `src/data/technologies.ts`.
-- Lab status values are illustrative interface elements and say so.
 
 ---
 
 ## Accessibility & quality
 
-Semantic landmarks and heading order, skip link, visible focus states, keyboard-operable diagrams (SVG nodes are focusable buttons), an accessible connections editor for the workflow simulator, ARIA listbox dropdowns, live regions for logs and results, reduced-motion support throughout, error boundary (`app/error.tsx`), designed 404, JSON-LD on articles, sitemap, robots and Open Graph image.
+Semantic landmarks and heading order, skip link, visible focus states, keyboard-operable diagrams (SVG nodes are focusable buttons), ARIA listbox dropdowns, live regions for logs and results, reduced-motion support throughout, error boundary, designed 404, JSON-LD on articles, sitemap with language alternates, robots and share pictures.
 
 © 2026 BIRYA. All rights reserved.

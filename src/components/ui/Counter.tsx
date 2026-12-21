@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLang } from "@/i18n/client";
+import { LOCALE } from "@/i18n/config";
 import { useInView } from "@/hooks/useInView";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 
@@ -20,6 +22,7 @@ export function Counter({
   suffix?: string;
   className?: string;
 }) {
+  const locale = LOCALE[useLang()];
   const [ref, inView] = useInView<HTMLSpanElement>();
   const [shown, setShown] = useState(value);
   const from = useRef(0);
@@ -50,7 +53,7 @@ export function Counter({
   return (
     <span ref={ref} className={className}>
       {prefix}
-      {shown.toLocaleString("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}
+      {shown.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}
       {suffix}
     </span>
   );

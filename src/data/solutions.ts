@@ -1,3 +1,9 @@
+import { solutions as sl } from "@/content/sl/solutions";
+import { solutions as ru } from "@/content/ru/solutions";
+import type { Lang } from "@/i18n/config";
+import { projectPhoto, type PhotoId } from "./photos";
+import { getProjects } from "./projects";
+
 export type SolutionVisualId = "agents" | "erp" | "integration" | "bi" | "process" | "data";
 
 export type Solution = {
@@ -15,7 +21,12 @@ export type Solution = {
   caseStudy: string;
 };
 
-export const solutions: Solution[] = [
+/** The part of a service that is translated (src/content/<lang>/solutions.ts). Technology names repeat only where they are words. */
+export type SolutionTexts = Record<SolutionVisualId, Omit<Solution, "id" | "number" | "caseStudy">>;
+/** A service with the case study that belongs to it, ready for the page. */
+export type SolutionItem = Solution & { study: { slug: string; title: string; photo: PhotoId } };
+
+const solutions: Solution[] = [
   {
     id: "agents",
     number: "01",
@@ -95,3 +106,13 @@ export const solutions: Solution[] = [
     caseStudy: "enterprise-data-architecture",
   },
 ];
+
+const texts: Partial<Record<Lang, SolutionTexts>> = { sl, ru };
+
+export function getSolutions(lang: Lang): SolutionItem[] {
+  const projects = getProjects(lang);
+  return solutions.map((s) => {
+    const study = projects.find((p) => p.slug === s.caseStudy)!;
+    return { ...s, ...texts[lang]?.[s.id], study: { slug: study.slug, title: study.title, photo: projectPhoto[study.demo] } };
+  });
+}

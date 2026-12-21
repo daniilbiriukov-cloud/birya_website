@@ -6,7 +6,7 @@ excerpt: "A language model can interpret a request. It cannot, by itself, safely
 tags: [AI agents, MCP, Integration, Governance, ERP]
 ---
 
-Most conversations about AI agents start with the model: which one, how large, how clever. In enterprise settings that is rarely the deciding question. A capable language model is now the easy part. What decides whether an agent is useful — and safe — is everything around it: the tools it can call, the data those tools expose, the identity it acts under, and the controls that keep a person in charge of consequential decisions.
+Most conversations about AI agents start with the model: which one, how large, how clever. In enterprise settings that is rarely the deciding question. A capable language model is now the easy part. <Key>What decides whether an agent is useful — and safe — is everything around it</Key>: the tools it can call, the data those tools expose, the identity it acts under, and the controls that keep a person in charge of consequential decisions.
 
 This article looks at that surrounding layer. It is less glamorous than the model, but it is where most of the engineering effort in a real agent goes.
 
@@ -16,13 +16,13 @@ A chatbot produces text. You ask a question, it answers from what it learned dur
 
 An agent operates in a loop. It receives a goal, decides on an action, performs that action through a tool, observes the result and decides what to do next — until the goal is reached or it stops and asks for help. Its output is not just text; it is a sequence of actions with effects in other systems.
 
-That difference changes the risk profile completely. A chatbot that is wrong produces a wrong paragraph. An agent that is wrong can create a wrong order, email the wrong customer or expose data to the wrong person. So the question shifts from "is the model smart enough?" to "what is the agent allowed to do, and how do we know what it did?"
+That difference changes the risk profile completely. <Key>A chatbot that is wrong produces a wrong paragraph. An agent that is wrong can create a wrong order</Key>, email the wrong customer or expose data to the wrong person. So the question shifts from "is the model smart enough?" to "what is the agent allowed to do, and how do we know what it did?"
 
 <FlowDiagram steps={["Goal", "Decide", "Call tool", "Observe result", "Answer or ask"]} highlight={[2]} caption="The agent loop. Every useful action happens through a tool the application controls." />
 
 ## Tool calling: the model asks, the application acts
 
-Modern models support tool calling. The application describes the tools available — each with a name, a description and a JSON Schema for its arguments — and the model can respond with a structured request to call one of them. The model never executes anything itself. The application receives the request, validates it, runs the tool, and passes the result back.
+Modern models support tool calling. The application describes the tools available — each with a name, a description and a JSON Schema for its arguments — and the model can respond with a structured request to call one of them. <Key>The model never executes anything itself.</Key> The application receives the request, validates it, runs the tool, and passes the result back.
 
 A tool definition is small, but every word of it matters:
 
@@ -82,7 +82,7 @@ if __name__ == "__main__":
     mcp.run()
 ```
 
-Because MCP is a protocol rather than a framework, the same server can serve several assistants. You build the integration once and govern it in one place.
+Because MCP is a protocol rather than a framework, the same server can serve several assistants. <Key>You build the integration once and govern it in one place.</Key>
 
 ## Enterprise permissions: whose authority is the agent using?
 
@@ -112,7 +112,7 @@ If you would not give a new employee unsupervised access to a function on their 
 
 Human-in-the-loop is often described as a temporary crutch until models improve. In enterprise processes it is better understood as a permanent design feature. Some decisions carry accountability that belongs to a person: approving a payment, changing a supplier's bank details, sending a commitment to a customer.
 
-Good oversight is specific. The agent prepares the action, explains what it will do and why, and waits. The person approves, edits or rejects — and that decision is recorded. The agent saves the person the clicks and the searching; the person keeps the judgement.
+Good oversight is specific. The agent prepares the action, explains what it will do and why, and waits. The person approves, edits or rejects — and that decision is recorded. <Key>The agent saves the person the clicks and the searching; the person keeps the judgement.</Key>
 
 ## Real-world ERP applications
 
@@ -131,4 +131,4 @@ The language model is the most visible part of an AI agent and the least specifi
 
 The practical path is incremental: start with read-only tools for a well-defined question, measure accuracy, add approval-gated actions, and expand from evidence. That is slower than a demo. It is also how agents end up in production rather than in a slide deck.
 
-*The ERP assistant in [Selected Work](/work/ai-erp-assistant) and the [Agent Playground](/lab/ai-agent-playground) in BIRYA LAB illustrate these patterns with simulated data.*
+*The ERP assistant in [Selected Work](/work/ai-erp-assistant) illustrates these patterns with simulated data.*

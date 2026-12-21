@@ -1,0 +1,141 @@
+---
+title: "Od razdrobljenih podatkov do pregleda za vodstvo"
+date: 2026-11-10
+category: Poslovna inteligenca
+excerpt: "Nadzorne plošče za vodstvo redko odpovejo zaradi grafike. Odpovejo, ker se nihče ni dogovoril o definicijah, ravni podrobnosti in lastništvu. Praktična pot od raztresenih izvozov do urejenega modela."
+tags: [Power BI, DAX, Power Query, Podatkovno modeliranje, Upravljanje]
+---
+
+Vprašajte tri oddelke za trenutno število zaposlenih in lahko dobite tri različne številke. Nobena ni nujno napačna. Kadri štejejo aktivne pogodbe zadnji dan meseca. Finance štejejo ekvivalente polnega delovnega časa na plačilni listi. Operativa šteje ljudi na projektih. Vsaka številka odgovarja na drugo vprašanje, na prosojnici za vodstvo pa so videti kot protislovje.
+
+To je resnična težava za večino nezadovoljstva s poročili. <Key>Redko je kriva nadzorna plošča. Krivi so razdrobljeni podatki z neusklajenimi definicijami.</Key> Članek opiše praktično pot od tega stanja do pregleda, ki mu vodstvo zaupa.
+
+## Zakaj imajo podjetja razdrobljene podatke
+
+Razdrobljenost je naravna posledica rasti:
+
+- **Različni glavni viri.** Kadri, ERP, CRM in plače imajo vsak svoj del resnice, s svojimi oznakami in ritmom osveževanja.
+- **Različna raven podrobnosti.** En vir hrani dogodke (zaposlitev, premestitev), drugi mesečne posnetke, tretji letne načrte.
+- **Različen čas.** Odhod, vnesen tretjega v naslednjem mesecu, spremeni številko prejšnjega meseca, ko je že objavljena.
+- **Mostovi v preglednicah.** Nekdo v Excelu sestavi preslikavo med dvema sistemoma. Deluje, postane nepogrešljiva in ni nikjer opisana.
+
+Tega ne reši lepši graf. Reši ga modeliranje.
+
+## Začnite z odločitvami, ne s podatki
+
+Preden se dotaknete prve tabele, <Key>popišite odločitve, ki jih vodstvo dejansko sprejema</Key>, in vprašanja za njimi. *Ali rastemo na pravih mestih? Ali izgubljamo ljudi, ki si jih ne smemo privoščiti izgubiti? Ali vlaganje v razvoj doseže vse?*
+
+Vsako vprašanje postane en ali več KPI‑jev, vsak KPI pa dobi kartico z definicijo:
+
+| Element | Primer: fluktuacija (zadnjih 12 mesecev) |
+| --- | --- |
+| Formula | Odhodi v zadnjih 12 mesecih ÷ povprečno število zaposlenih v istih 12 mesecih |
+| Raven podrobnosti | Mesečno, po državi in organizaciji |
+| Vključuje | Prostovoljne in neprostovoljne odhode, brez notranjih premestitev |
+| Vir | Kadrovski premiki, mesečni posnetek zaposlenih |
+| Lastnik | Kadrovska analitika |
+| Osvežitev | Mesečno, po zaključku plač |
+
+Kartica je namenoma dolgočasna. Je dogovor, ki konča pogovor o tem, katera številka je prava.
+
+## Podatkovno modeliranje: zvezdna shema
+
+Za analitiko, še posebej v Power BI, ostaja zvezdna shema najzanesljivejša struktura. **Tabele dejstev** hranijo merljive dogodke ali posnetke z določeno ravnjo podrobnosti. **Tabele dimenzij** jih opisujejo: datum, država, organizacija, razred.
+
+<FlowDiagram steps={["Datum", "Država", "Organizacija", "Posnetek zaposlenih (dejstva)", "Premiki (dejstva)"]} highlight={[3, 4]} caption="Dve tabeli dejstev si delita enotne dimenzije, zato se vse mere režejo enako." />
+
+Nekaj pravil prepreči večino težav:
+
+- **Določite raven podrobnosti vsakega dejstva.** »Ena vrstica na zaposlenega na konec meseca« je raven podrobnosti. »Podatki o zaposlenih« ni.
+- **Uporabite enotne dimenzije.** Če sta obe tabeli povezani z isto tabelo držav, se vsi grafi filtrirajo enako.
+- **Relacije naj bodo ena proti mnogo in enosmerne**, razen če imate poseben in razumljen razlog.
+- **Uporabite pravo tabelo datumov**, označeno kot takšno, da časovne funkcije delujejo predvidljivo.
+
+## ETL, ELT in kje preoblikovati
+
+Klasični ETL podatke preoblikuje pred nalaganjem v skladišče. ELT najprej naloži surove podatke in jih preoblikuje v analitični platformi. V praksi večina sodobnih rešitev združuje oboje: surovi podatki se shranijo nespremenjeni zaradi sledljivosti, nato se preoblikujejo po plasteh.
+
+Pomembnejše od kratice je načelo: <Key>**preoblikujte enkrat, čim bližje viru, in uporabite povsod**</Key>. Če vsako poročilo znova izvede isto preslikavo držav, se bodo sčasoma razšla.
+
+## Power Query: poenotenje podatkov
+
+V jeziku Power Query (M) večina modelov Power BI opravi pripravo: tipe, čiščenje, preslikave in združevanje virov. Majhen primer, ki mesečnemu posnetku določi tipe in kode držav preslika na šifrant:
+
+```powerquery
+let
+    Source = Sql.Database("analytics-sql", "hr_stage"),
+    Snapshot = Source{[Schema = "stg", Item = "employee_month"]}[Data],
+    Typed = Table.TransformColumnTypes(Snapshot, {
+        {"snapshot_date", type date}, {"fte", type number}, {"hire_date", type date}
+    }),
+    Mapped = Table.NestedJoin(Typed, {"country_code"}, CountryMap, {"source_code"}, "map", JoinKind.LeftOuter),
+    Expanded = Table.ExpandTableColumn(Mapped, "map", {"country_key"}),
+    Unmapped = Table.SelectRows(Expanded, each [country_key] = null),
+    Valid = Table.SelectRows(Expanded, each [country_key] <> null)
+in
+    Valid
+```
+
+Posnemati velja dve podrobnosti. Nepreslikane vrstice ostanejo vidne (tu kot ločen korak, ki lahko napolni pregledno tabelo), namesto da izginejo. In kadar je vir baza, se koraki, kot so filtri in združevanja, pogosto lahko **prevedejo** nazaj v SQL, zato delo opravi vir in ne pomnilnik.
+
+## DAX: definicije kot mere
+
+V Power BI logika KPI sodi v **mere**, ne v izračunane stolpce ali grafe. Mere se izračunajo v kontekstu filtrov vsakega prikaza, zato ena definicija služi vsem rezom.
+
+```dax
+Headcount =
+CALCULATE (
+    DISTINCTCOUNT ( Workforce[EmployeeID] ),
+    LASTDATE ( Workforce[SnapshotDate] ),
+    Workforce[IsActive] = TRUE ()
+)
+
+Women Share =
+DIVIDE (
+    CALCULATE ( [Headcount], Workforce[Gender] = "Female" ),
+    [Headcount]
+)
+
+Total FTE =
+CALCULATE (
+    SUM ( Workforce[FTE] ),
+    LASTDATE ( Workforce[SnapshotDate] ),
+    Workforce[IsActive] = TRUE ()
+)
+
+Learning Hours per FTE =
+DIVIDE ( SUM ( Learning[Hours] ), [Total FTE] )
+```
+
+Mere poimenujte tako, kot govori podjetje, dodajte jim opise in jih uredite v mape. Poslovni uporabnik, ki bere seznam polj, naj prepozna kartice KPI z delavnice o definicijah.
+
+## Arhitektura Power BI za vodstvo
+
+Vzdržna postavitev loči odgovornosti:
+
+- **Skupni semantični model** (včasih »zlati nabor podatkov«) vsebuje zvezdno shemo in urejene mere ter je potrjen.
+- **Tanka poročila** se povežejo nanj. Vsebujejo prikaze in postavitev, a nobene zasebne logike.
+- **Pravice na ravni vrstic** v modelu omogočijo, da isto poročilo služi vodstvu skupine in vsakemu vodji države s pravim obsegom.
+- **Delovni prostori in cevovodi** ločijo razvoj, test in produkcijo.
+
+Taka arhitektura poskrbi, da plošča ostane pravilna tudi potem, ko analitik, ki jo je zgradil, odide drugam.
+
+## Zasnova pogleda za vodstvo
+
+Vodstvo ima malo časa in velike odgovornosti. Dobre plošče imajo nekaj skupnih lastnosti:
+
+1. **Eno vprašanje na stran.** Obseg zaposlenih, zadrževanje, raznolikost, razvoj: vsako ima svoj osredotočen pogled.
+2. **KPI, primerjava, gibanje.** Sama številka pomeni malo; pokažite jo ob prejšnjem obdobju ali cilju in kako se je premikala.
+3. **Enotni filtri.** Država in obdobje povsod delujeta enako.
+4. **Pot do razlage.** Vsako glavno številko je mogoče slediti do države, organizacije in po potrebi do premikov za njo.
+5. **Vidne definicije.** Kratka vrstica z definicijo pod grafom prepreči napačno branje.
+
+## Upravljanje: kako ohraniti zaupanje
+
+Upravljanje zveni birokratsko, v analitiki pa gre za peščico navad: vsak nabor podatkov in KPI ima imenovanega lastnika, neuspela osvežitev nekoga opozori, kakovost se preveri pred objavo, občutljivi podatki so zaščiteni z vlogami, spremembe definicij pa imajo različice in so sporočene. Brez tega tudi lepa plošča izgubi verodostojnost ob prvem nepojasnjenem odstopanju.
+
+## Sklep
+
+Pregled za vodstvo se gradi od spodaj navzgor: dogovorjene definicije, jasen model, enkratno preoblikovanje in mere, ki govorijo jezik podjetja. <Key>Nadzorna plošča je zadnji in najmanjši korak.</Key> Podjetja, ki vlagajo v spodnje plasti, dobijo nekaj vrednejšega od poročila: skupno, zaupanja vredno razumevanje, kako posel deluje.
+
+*Študija [Analitična platforma za vodstvo](/work/executive-intelligence-platform) pokaže ta načela na izmišljenih podatkih o zaposlenih.*

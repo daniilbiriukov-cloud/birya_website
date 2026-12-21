@@ -2,15 +2,39 @@
 
 import Lenis from "lenis";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
-import { gsap, ScrollTrigger } from "@/lib/gsap";
+import { useEffect, useRef } from "react";
 
 let lenisInstance: Lenis | null = null;
 export const getLenis = () => lenisInstance;
 
-/** Smooth scrolling (Lenis) synced with GSAP ScrollTrigger. Disabled for reduced motion and coarse pointers. */
+/** Changing the language loads a new document; this keeps the reader at the same part of the page. */
+const PLACE = "birya-place";
+export function rememberPlace() {
+  const range = document.documentElement.scrollHeight - window.innerHeight;
+  try {
+    if (range > 0 && window.scrollY > 0) sessionStorage.setItem(PLACE, String(window.scrollY / range));
+  } catch {}
+}
+function takePlace() {
+  try {
+    const v = Number(sessionStorage.getItem(PLACE));
+    sessionStorage.removeItem(PLACE);
+    return v;
+  } catch {
+    return 0;
+  }
+}
+
+/** Smooth scrolling (Lenis). Disabled for reduced motion and coarse pointers. */
 export function SmoothScroll() {
   const pathname = usePathname();
+  const wentBack = useRef(false);
+
+  useEffect(() => {
+    const onPop = () => (wentBack.current = true);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -18,22 +42,30 @@ export function SmoothScroll() {
     if (reduced || coarse) return;
     const lenis = new Lenis({ duration: 1.15, smoothWheel: true, anchors: { offset: -80 } });
     lenisInstance = lenis;
-    lenis.on("scroll", ScrollTrigger.update);
-    const tick = (time: number) => lenis.raf(time * 1000);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
+    let raf = requestAnimationFrame(function tick(time) {
+      lenis.raf(time);
+      raf = requestAnimationFrame(tick);
+    });
     return () => {
-      gsap.ticker.remove(tick);
+      cancelAnimationFrame(raf);
       lenis.destroy();
       lenisInstance = null;
     };
   }, []);
 
   useEffect(() => {
-    if (window.location.hash) return;
+    const place = takePlace();
+    if (place > 0) {
+      const top = place * (document.documentElement.scrollHeight - window.innerHeight);
+      if (lenisInstance) lenisInstance.scrollTo(top, { immediate: true, force: true });
+      else window.scrollTo(0, top);
+      return;
+    }
+    // Back and forward keep the position the browser restores.
+    const keep = wentBack.current || window.location.hash;
+    wentBack.current = false;
+    if (keep) return;
     lenisInstance?.scrollTo(0, { immediate: true, force: true });
-    const id = requestAnimationFrame(() => ScrollTrigger.refresh());
-    return () => cancelAnimationFrame(id);
   }, [pathname]);
 
   return null;

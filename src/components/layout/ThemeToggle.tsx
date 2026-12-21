@@ -2,48 +2,49 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Glide } from "@/components/ui/Glide";
 import { useTheme } from "@/hooks/useTheme";
+import { useT } from "@/i18n/client";
 import { setTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-/** Segmented light/dark control with a sliding thumb. */
+const TEXT = {
+  en: { group: "Colour theme", light: "Light theme", dark: "Dark theme" },
+  sl: { group: "Barvna tema", light: "Svetla tema", dark: "Temna tema" },
+  ru: { group: "Цветовая тема", light: "Светлая тема", dark: "Тёмная тема" },
+};
+
+/** Light and dark, with the same sliding thumb as the menu. */
 export function ThemeToggle({ className }: { className?: string }) {
   const theme = useTheme();
+  const t = useT(TEXT);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const dark = mounted && theme === "dark";
   return (
-    <div
-      role="radiogroup"
-      aria-label="Colour theme"
-      className={cn("relative inline-flex h-9 items-center rounded-full border border-line bg-elevated/70 p-1 backdrop-blur", className)}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "absolute left-1 top-1 h-7 w-7 rounded-full bg-fg shadow-sm transition-transform duration-500 ease-[var(--ease-expo)]",
-          dark ? "translate-x-7" : "translate-x-0",
-          !mounted && "opacity-0",
-        )}
-      />
+    <div role="radiogroup" aria-label={t.group} className={cn("relative inline-flex h-10 items-center rounded-full border border-line p-[3px]", className)}>
+      <Glide on={mounted ? theme : null} className="bg-fg [--inset:3px]" />
       {(
         [
-          ["light", Sun, "Light theme"],
-          ["dark", Moon, "Dark theme"],
+          ["light", Sun],
+          ["dark", Moon],
         ] as const
-      ).map(([t, Icon, label]) => {
-        const on = mounted && theme === t;
+      ).map(([id, Icon]) => {
+        const on = mounted && theme === id;
         return (
           <button
-            key={t}
+            key={id}
             type="button"
             role="radio"
+            data-glide={id}
             aria-checked={on}
-            aria-label={label}
-            onClick={() => setTheme(t)}
-            className={cn("relative z-10 flex size-7 items-center justify-center rounded-full transition-colors duration-300", on ? "text-bg" : "text-muted hover:text-fg")}
+            aria-label={t[id]}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setTheme(id, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+            }}
+            className={cn("relative z-10 flex size-8 items-center justify-center rounded-full transition-colors duration-300", on ? "text-bg" : "text-fg2 hover:text-fg")}
           >
-            <Icon size={14} strokeWidth={1.8} />
+            <Icon size={15} strokeWidth={1.8} />
           </button>
         );
       })}

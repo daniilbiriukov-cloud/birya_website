@@ -6,7 +6,7 @@ excerpt: "Every modern business runs on several platforms that must agree on the
 tags: [APIs, Integration, OAuth 2.0, Webhooks, ERP]
 ---
 
-A mid-sized company today might run a CRM for sales, an ERP for operations and finance, an HRIS for people, a separate payroll provider, a few industry tools and a growing number of SaaS applications. Each is good at its job. None is useful in isolation. The customer won in the CRM must exist in the ERP; the new hire in the HRIS must appear in payroll and as a resource on projects; the exchange rate must be the same everywhere.
+A mid-sized company today might run a CRM for sales, an ERP for operations and finance, an HRIS for people, a separate payroll provider, a few industry tools and a growing number of SaaS applications. <Key>Each is good at its job. None is useful in isolation.</Key> The customer won in the CRM must exist in the ERP; the new hire in the HRIS must appear in payroll and as a resource on projects; the exchange rate must be the same everywhere.
 
 APIs are how these systems agree. This article covers the fundamentals — REST, JSON, authentication, webhooks — and then the part that decides whether integrations survive contact with reality: consistency, error handling and architecture.
 
@@ -23,7 +23,7 @@ Some platforms add a query standard on top. Microsoft Dynamics 365 Business Cent
 
 ## JSON and the contract
 
-JSON is the lingua franca of APIs. The important part is not the syntax but the **contract**: which fields exist, their types, which are required, and what they mean.
+JSON is the lingua franca of APIs. <Key>The important part is not the syntax but the **contract**</Key>: which fields exist, their types, which are required, and what they mean.
 
 ```json
 {
@@ -90,7 +90,7 @@ Whatever the platform, robust webhook receivers follow the same rules: verify th
 
 ## Data consistency
 
-Distributed systems do not share a transaction. Consistency has to be designed:
+<Key>Distributed systems do not share a transaction. Consistency has to be designed:</Key>
 
 - **One system of record per entity.** Decide that the HRIS owns people, the ERP owns customers once created, the CRM owns opportunities. Other systems hold copies.
 - **Stable external identifiers.** Store the source system's ID on the target record, so updates match the right row and duplicates can be detected.
@@ -128,7 +128,7 @@ def get_with_retry(client: httpx.Client, url: str, attempts: int = 5) -> httpx.R
 
 ## Scalable integration architecture
 
-Point-to-point integrations are quick to build and expensive to own. With five systems, fully connected point-to-point means up to ten bidirectional links, each with its own mapping, credentials and failure modes.
+<Key>Point-to-point integrations are quick to build and expensive to own.</Key> With five systems, fully connected point-to-point means up to ten bidirectional links, each with its own mapping, credentials and failure modes.
 
 A **central integration layer** — whether an integration platform, a message broker with mapping services, or a well-structured set of functions — changes the shape:
 
@@ -141,8 +141,8 @@ This does not require heavyweight technology. It requires the discipline to trea
 
 ## Conclusion
 
-APIs are the connective tissue of the modern enterprise. The basics — REST, JSON, OAuth 2.0, webhooks — are well understood. What separates integrations that quietly work for years from those that generate weekly incidents is engineering for the unhappy path: idempotency, clear ownership of data, classified errors, retries, dead-letters and monitoring someone actually reads.
+APIs are the connective tissue of the modern enterprise. The basics — REST, JSON, OAuth 2.0, webhooks — are well understood. What separates integrations that quietly work for years from those that generate weekly incidents is <Key>engineering for the unhappy path</Key>: idempotency, clear ownership of data, classified errors, retries, dead-letters and monitoring someone actually reads.
 
 Get that foundation right, and every future initiative — analytics, automation, AI agents — inherits connected, consistent, trustworthy data.
 
-*Explore the [Connected Enterprise Ecosystem](/work/connected-enterprise-ecosystem) case study and the [API Architecture Visualizer](/lab/api-architecture-visualizer) to see these patterns in motion.*
+*Explore the [Connected Enterprise Ecosystem](/work/connected-enterprise-ecosystem) case study to see these patterns in motion.*

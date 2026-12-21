@@ -1,6 +1,6 @@
 /**
  * Fictional sample ERP dataset ("Arden Industrial d.o.o.") used by the
- * ERP assistant, the import framework and BIRYA LAB. Not real data.
+ * ERP assistant and the import framework. Not real data.
  */
 export const COMPANY = { name: "Arden Industrial d.o.o.", id: "7b1f2c6e-0000-4a1b-9c3d-arden0000001", currency: "EUR" };
 
@@ -74,5 +74,4 @@ export const items: Item[] = [
   { number: "1400", displayName: "Sealing Kit SK-12", inventory: 2210, reserved: 180, unitPrice: 6.4, location: "EAST" },
 ];
 
-export const eur = (n: number) => n.toLocaleString("en-GB", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
 export const customerName = (no: string) => customers.find((c) => c.number === no)?.displayName ?? no;

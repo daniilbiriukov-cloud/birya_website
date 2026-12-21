@@ -5,7 +5,7 @@ import { getTheme, subscribeTheme, type Theme } from "@/lib/theme";
 
 /** Current theme, kept in sync with the <html data-theme> attribute. */
 export function useTheme(): Theme {
-  return useSyncExternalStore(subscribeTheme, getTheme, () => "light");
+  return useSyncExternalStore(subscribeTheme, getTheme, () => "dark");
 }
 
 /** Resolved values of CSS custom properties for the active theme (for charts/canvas). */

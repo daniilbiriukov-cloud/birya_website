@@ -29,24 +29,24 @@ import {
   TooltipBox,
   ViewSwitch,
   axisTick,
-  eur,
-  pct,
-  signedPct,
-  signedPts,
   useChartColors,
+  useFormat,
   type ChartColors,
 } from "./ui";
+import { useLang, useT } from "@/i18n/client";
+import type { Lang } from "@/i18n/config";
+import { WORDS } from "./words";
 import { SimulatedBadge } from "@/components/ui/SectionLabel";
 import { cn } from "@/lib/utils";
 
 /* ── Controls model ─────────────────────────────────────────────────────────── */
 
 const PRESETS = [
-  { id: "fy", label: "This year", start: 24, end: 35 },
-  { id: "h1", label: "First half", start: 24, end: 29 },
-  { id: "h2", label: "Last 6 months", start: 30, end: 35 },
-  { id: "q4", label: "Last quarter", start: 33, end: 35 },
-  { id: "custom", label: "Custom", start: 24, end: 35 },
+  { id: "fy", start: 24, end: 35 },
+  { id: "h1", start: 24, end: 29 },
+  { id: "h2", start: 30, end: 35 },
+  { id: "q4", start: 33, end: 35 },
+  { id: "custom", start: 24, end: 35 },
 ] as const;
 type PresetId = (typeof PRESETS)[number]["id"];
 type Granularity = "month" | "quarter";
@@ -55,9 +55,8 @@ type RegionFilter = RegionId | "all";
 
 const DEFAULTS = { preset: "fy" as PresetId, start: 24, end: 35, granularity: "month" as Granularity, compare: "py" as Compare, region: "all" as RegionFilter, target: true };
 
-const MONTH_OPTIONS = range(CURRENT_YEAR_START, CURRENT_YEAR_START + 11).map((m) => ({ id: String(m), label: monthLabel(m, true) }));
-const periodLabel = (months: number[]) =>
-  months.length === 1 ? monthLabel(months[0], true) : `${monthLabel(months[0])} – ${monthLabel(months[months.length - 1], true)}`;
+const periodLabel = (months: number[], lang: Lang) =>
+  months.length === 1 ? monthLabel(months[0], lang, true) : `${monthLabel(months[0], lang)} – ${monthLabel(months[months.length - 1], lang, true)}`;
 
 /** Round an axis domain outwards to a clean step; widen the step until there are at most 6 ticks. */
 function niceAxis(values: number[], step: number, padding = 0.04) {
@@ -80,7 +79,11 @@ function niceAxis(values: number[], step: number, padding = 0.04) {
 /* ── Dashboard ──────────────────────────────────────────────────────────────── */
 
 /** "Business Performance Overview" — an executive dashboard over fictional data. */
-export function BusinessDashboard({ embedded = false }: { embedded?: boolean }) {
+export function BusinessDashboard() {
+  const t = useT(WORDS);
+  const lang = useLang();
+  const { eur, pct, signedPct, signedPts } = useFormat();
+  const monthOptions = range(CURRENT_YEAR_START, CURRENT_YEAR_START + 11).map((m) => ({ id: String(m), label: monthLabel(m, lang, true) }));
   const c = useChartColors();
   const [preset, setPreset] = useState<PresetId>(DEFAULTS.preset);
   const [start, setStart] = useState(DEFAULTS.start);
@@ -125,67 +128,67 @@ export function BusinessDashboard({ embedded = false }: { embedded?: boolean }) 
   // KPI trends: the 12 months ending with the selected period.
   const trendMonths = range(end - 11, end);
   const trend = useMemo(() => {
-    const t = trendMonths.map((m) => sum([m], scope));
+    const totals = trendMonths.map((m) => sum([m], scope));
     return {
-      revenue: t.map((x) => x.revenue),
-      costs: t.map((x) => x.costs),
-      gm: t.map((x) => x.grossMargin),
-      yoy: trendMonths.map((m, i) => t[i].revenue / sum([m - 12], scope).revenue - 1),
+      revenue: totals.map((x) => x.revenue),
+      costs: totals.map((x) => x.costs),
+      gm: totals.map((x) => x.grossMargin),
+      yoy: trendMonths.map((m, i) => totals[i].revenue / sum([m - 12], scope).revenue - 1),
     };
   }, [end, region]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const prevLabel = compare === "py" ? "Prev. year" : "Prev. period";
-  const regionName = region === "all" ? "All regions" : REGIONS.find((r) => r.id === region)!.name;
+  const prevLabel = compare === "py" ? t.prevYearShort : t.prevPeriodShort;
+  const regionName = region === "all" ? t.allRegions : t.regions[region];
 
   const toolbar = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-      <Segmented label="Period" value={preset} onChange={choosePreset} options={PRESETS.map((p) => ({ id: p.id, label: p.label }))} />
+      <Segmented label={t.period} value={preset} onChange={choosePreset} options={PRESETS.map((p) => ({ id: p.id, label: t.presets[p.id] }))} />
       {preset === "custom" && (
         <span className="flex items-center gap-2">
           <SelectField
-            label="From"
+            label={t.from}
             value={String(start)}
             onChange={(v) => {
               const s = Number(v);
               setStart(s);
               if (s > end) setEnd(s);
             }}
-            options={MONTH_OPTIONS}
+            options={monthOptions}
           />
           <SelectField
-            label="to"
+            label={t.to}
             value={String(end)}
             onChange={(v) => {
               const e = Number(v);
               setEnd(e);
               if (e < start) setStart(e);
             }}
-            options={MONTH_OPTIONS}
+            options={monthOptions}
           />
         </span>
       )}
-      <SelectField label="Region" hideLabel value={region} onChange={(v) => setRegion(v as RegionFilter)} options={[{ id: "all", label: "All regions" }, ...REGIONS.map((r) => ({ id: r.id, label: r.name }))]} />
+      <SelectField label={t.region} hideLabel value={region} onChange={(v) => setRegion(v as RegionFilter)} options={[{ id: "all", label: t.allRegions }, ...REGIONS.map((r) => ({ id: r.id, label: t.regions[r.id] }))]} />
       <Segmented
-        label="Granularity"
+        label={t.granularity}
         value={granularity}
         onChange={setGranularity}
         options={[
-          { id: "month", label: "Monthly" },
-          { id: "quarter", label: "Quarterly" },
+          { id: "month", label: t.monthly },
+          { id: "quarter", label: t.quarterly },
         ]}
       />
       <Segmented
-        label="Compare with"
+        label={t.compare}
         value={compare}
         onChange={setCompare}
         options={[
-          { id: "py", label: "vs previous year" },
-          { id: "pp", label: "vs previous period" },
+          { id: "py", label: t.vsYear },
+          { id: "pp", label: t.vsPeriod },
         ]}
       />
       <span className="ml-auto">
         <GhostButton onClick={reset} disabled={isDefault}>
-          <RotateCcw size={14} /> Reset
+          <RotateCcw size={14} /> {t.reset}
         </GhostButton>
       </span>
     </div>
@@ -193,28 +196,23 @@ export function BusinessDashboard({ embedded = false }: { embedded?: boolean }) 
 
   const frame = (
     <DashFrame
-      title="Business Performance Overview"
-      subtitle="Meridian Group (fictional company) · FY 2026 · EUR"
-      badge={<SimulatedBadge>Prototype · fictional data</SimulatedBadge>}
+      title={t.title}
+      subtitle={t.subtitle}
+      badge={<SimulatedBadge>{t.badge}</SimulatedBadge>}
       toolbar={toolbar}
-      footer={
-        <>
-          Definitions: gross margin = (revenue − cost of sales) ÷ revenue · operating costs = cost of sales + personnel + technology + sales & marketing + facilities & admin ·
-          operating margin = (revenue − operating costs) ÷ revenue · target = annual budget phased by month. All figures are generated sample data.
-        </>
-      }
+      footer={t.footer}
     >
       <p className="mb-3 px-1 text-[0.8125rem] text-muted" aria-live="polite">
-        Showing <span className="font-medium text-fg">{periodLabel(months)}</span> · {regionName} · compared with{" "}
-        <span className="font-medium text-fg">{periodLabel(cmpMonths)}</span>
+        {t.showing}: <span className="font-medium text-fg">{periodLabel(months, lang)}</span> · {regionName} · {t.comparedWith}{" "}
+        <span className="font-medium text-fg">{periodLabel(cmpMonths, lang)}</span>
       </p>
 
       {/* KPI row */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Total revenue" value={eur(cur.revenue)} previous={eur(prev.revenue)} previousLabel={prevLabel} delta={cur.revenue / prev.revenue - 1} trend={trend.revenue} colors={c} />
-        <StatTile label="Operating costs" value={eur(cur.costs)} previous={eur(prev.costs)} previousLabel={prevLabel} delta={cur.costs / prev.costs - 1} good="down" trend={trend.costs} colors={c} />
-        <StatTile label="Gross margin" value={pct(cur.grossMargin)} previous={pct(prev.grossMargin)} previousLabel={prevLabel} delta={cur.grossMargin - prev.grossMargin} deltaFormat={signedPts} trend={trend.gm} colors={c} />
-        <StatTile label="YoY revenue growth" value={signedPct(growth.now)} previous={signedPct(growth.before)} previousLabel={prevLabel} delta={growth.now - growth.before} deltaFormat={signedPts} trend={trend.yoy} colors={c} />
+        <StatTile label={t.totalRevenue} value={eur(cur.revenue)} previous={eur(prev.revenue)} previousLabel={prevLabel} delta={cur.revenue / prev.revenue - 1} trend={trend.revenue} colors={c} />
+        <StatTile label={t.opCosts} value={eur(cur.costs)} previous={eur(prev.costs)} previousLabel={prevLabel} delta={cur.costs / prev.costs - 1} good="down" trend={trend.costs} colors={c} />
+        <StatTile label={t.grossMargin} value={pct(cur.grossMargin)} previous={pct(prev.grossMargin)} previousLabel={prevLabel} delta={cur.grossMargin - prev.grossMargin} deltaFormat={signedPts} trend={trend.gm} colors={c} />
+        <StatTile label={t.yoyGrowth} value={signedPct(growth.now)} previous={signedPct(growth.before)} previousLabel={prevLabel} delta={growth.now - growth.before} deltaFormat={signedPts} trend={trend.yoy} colors={c} />
       </div>
 
       {/* Row 2 */}
@@ -235,7 +233,7 @@ export function BusinessDashboard({ embedded = false }: { embedded?: boolean }) 
     </DashFrame>
   );
 
-  return embedded ? frame : <div className="w-full">{frame}</div>;
+  return <div className="w-full">{frame}</div>;
 }
 
 /* ── 01 Revenue performance ─────────────────────────────────────────────────── */
@@ -257,35 +255,39 @@ function RevenuePerformance({
   cur: ReturnType<typeof sum>;
   colors: ChartColors;
 }) {
+  const t = useT(WORDS);
+  const lang = useLang();
+  const { eur, num } = useFormat();
   const [view, setView] = useState<"chart" | "table">("chart");
   const rows = useMemo(
     () =>
-      buckets(months, granularity).map((b) => {
+      buckets(months, granularity, lang).map((b) => {
         const a = sum(b.months, { region });
         const p = sum(shift(b.months, -12), { region });
         return { label: b.label, long: b.long, actual: a.revenue, py: p.revenue, target: a.target };
       }),
-    [months, granularity, region],
+    [months, granularity, region, lang],
   );
   const py = rows.reduce((s, r) => s + r.py, 0);
   const values = rows.flatMap((r) => (showTarget ? [r.actual, r.py, r.target] : [r.actual, r.py]));
   const step = granularity === "quarter" ? 1_000_000 : 500_000;
   const axis = niceAxis(values, step, 0.06);
-  const fmtAxis = (v: number) => `€${(v / 1e6).toFixed(axis.ticks.some((t) => t % 1e6 !== 0) ? 1 : 0)}M`;
+  const digits = axis.ticks.some((v) => v % 1e6 !== 0) ? 1 : 0;
+  const fmtAxis = (v: number) => (v ? eur(v, digits) : num(0));
   const y1 = 2026;
 
   return (
     <ChartCard
       index="01"
-      title="Revenue performance"
+      title={t.revenuePerformance}
       subtitle={
         <span className="inline-flex flex-wrap items-center gap-x-2">
           <span className="font-medium text-fg">{eur(cur.revenue)}</span>
-          <Delta value={cur.revenue / py - 1} /> vs previous year
+          <Delta value={cur.revenue / py - 1} /> {t.vsYear}
           {showTarget && (
             <>
               <span aria-hidden>·</span>
-              <Delta value={cur.revenue / cur.target - 1} /> vs target
+              <Delta value={cur.revenue / cur.target - 1} /> {t.vsTarget}
             </>
           )}
         </span>
@@ -296,9 +298,9 @@ function RevenuePerformance({
             <input type="checkbox" className="peer sr-only" checked={showTarget} onChange={(e) => setShowTarget(e.target.checked)} />
             <span
               aria-hidden
-              className="relative h-4 w-7 rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-3 after:rounded-full after:bg-elevated after:transition-transform peer-checked:bg-fg peer-checked:after:translate-x-3 peer-focus-visible:ring-2 peer-focus-visible:ring-accent"
+              className="relative h-4 w-7 rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-3 after:rounded-full after:bg-elevated after:transition-transform peer-checked:bg-accent-fill peer-checked:after:translate-x-3 peer-focus-visible:ring-2 peer-focus-visible:ring-accent"
             />
-            Target
+            {t.target}
           </label>
           <ViewSwitch value={view} onChange={setView} />
         </>
@@ -306,20 +308,20 @@ function RevenuePerformance({
       legend={
         view === "chart" && (
           <>
-            <LegendItem color={c.series[0]} label={`Actual ${y1}`} />
-            <LegendItem color={c.context} label={`Previous year ${y1 - 1}`} />
-            {showTarget && <LegendItem color={c.ref} label="Target" kind="dash" />}
+            <LegendItem color={c.series[0]} label={`${t.actual} ${y1}`} />
+            <LegendItem color={c.context} label={`${t.previousYear} ${y1 - 1}`} />
+            {showTarget && <LegendItem color={c.ref} label={t.target} kind="dash" />}
           </>
         )
       }
     >
       {view === "chart" ? (
-        <div className="h-[17rem]" role="img" aria-label={`Revenue by ${granularity} for ${periodLabel(months)}, actual against previous year${showTarget ? " and target" : ""}. Use the table view for exact values.`}>
+        <div className="h-[17rem]" role="img" aria-label={`${t.revenuePerformance}, ${periodLabel(months, lang)}. ${t.useTable}`}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={rows} margin={{ top: 6, right: 14, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke={c.grid} />
               <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: c.grid }} tick={axisTick(c)} tickMargin={8} interval="preserveStartEnd" minTickGap={6} />
-              <YAxis domain={axis.domain} ticks={axis.ticks} tickFormatter={fmtAxis} tickLine={false} axisLine={false} tick={axisTick(c)} width={52} />
+              <YAxis domain={axis.domain} ticks={axis.ticks} tickFormatter={fmtAxis} tickLine={false} axisLine={false} tick={axisTick(c)} width={lang === "en" ? 52 : 68} />
               <Tooltip
                 cursor={{ stroke: c.axis, strokeWidth: 1 }}
                 content={({ active, payload }) => {
@@ -329,18 +331,18 @@ function RevenuePerformance({
                     <TooltipBox
                       title={r.long}
                       rows={[
-                        { key: "a", label: "Actual", value: eur(r.actual, 2), color: c.series[0] },
-                        { key: "p", label: "Previous year", value: eur(r.py, 2), color: c.context, strong: false },
-                        ...(showTarget ? [{ key: "t", label: "Target", value: eur(r.target, 2), color: c.ref, kind: "dash" as const, strong: false }] : []),
+                        { key: "a", label: t.actual, value: eur(r.actual, 2), color: c.series[0] },
+                        { key: "p", label: t.previousYear, value: eur(r.py, 2), color: c.context, strong: false },
+                        ...(showTarget ? [{ key: "t", label: t.target, value: eur(r.target, 2), color: c.ref, kind: "dash" as const, strong: false }] : []),
                       ]}
                       note={
                         <span className="flex flex-wrap gap-x-3">
                           <span>
-                            <Delta value={r.actual / r.py - 1} /> vs PY
+                            <Delta value={r.actual / r.py - 1} /> {t.vsYearShort}
                           </span>
                           {showTarget && (
                             <span>
-                              <Delta value={r.actual / r.target - 1} /> vs target
+                              <Delta value={r.actual / r.target - 1} /> {t.vsTarget}
                             </span>
                           )}
                         </span>
@@ -365,13 +367,13 @@ function RevenuePerformance({
         </div>
       ) : (
         <DataTable
-          caption="Revenue performance"
+          caption={t.revenuePerformance}
           columns={[
-            { key: "p", label: "Period" },
-            { key: "a", label: "Actual", align: "right" },
-            { key: "py", label: "Previous year", align: "right" },
-            { key: "d", label: "vs PY", align: "right" },
-            { key: "t", label: "Target", align: "right" },
+            { key: "p", label: t.period },
+            { key: "a", label: t.actual, align: "right" },
+            { key: "py", label: t.previousYear, align: "right" },
+            { key: "d", label: t.vsYearShort, align: "right" },
+            { key: "t", label: t.target, align: "right" },
           ]}
           rows={rows.map((r) => ({ p: r.long, a: eur(r.actual, 2), py: eur(r.py, 2), d: <Delta value={r.actual / r.py - 1} />, t: eur(r.target, 2) }))}
         />
@@ -397,22 +399,24 @@ function RevenueByRegion({
   setRegion: (r: RegionFilter) => void;
   colors: ChartColors;
 }) {
+  const t = useT(WORDS);
+  const { eur, pct } = useFormat();
   const rows = useMemo(() => {
     const total = sum(months).revenue;
     return REGIONS.map((r) => {
       const a = sum(months, { region: r.id }).revenue;
       const p = sum(cmpMonths, { region: r.id }).revenue;
-      return { id: r.id, name: r.name, revenue: a, share: a / total, change: a / p - 1 };
+      return { id: r.id, revenue: a, share: a / total, change: a / p - 1 };
     }).sort((a, b) => b.revenue - a.revenue);
   }, [months, cmpMonths]);
   const max = Math.max(...rows.map((r) => r.revenue));
 
   return (
-    <ChartCard index="02" title="Revenue by region" subtitle="Select a region to filter the whole dashboard">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 text-[0.75rem] text-muted">
-        <span>Region</span>
-        <span className="w-12 text-right">Share</span>
-        <span className="w-[4.75rem] text-right">{compare === "py" ? "vs PY" : "vs PP"}</span>
+    <ChartCard index="02" title={t.byRegion} subtitle={t.byRegionHint}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2.5 text-[0.75rem] sm:gap-x-4 text-muted">
+        <span>{t.region}</span>
+        <span className="w-10 text-right sm:w-12">{t.share}</span>
+        <span className="w-[4.25rem] text-right sm:w-[4.75rem]">{compare === "py" ? t.vsYearShort : t.vsPeriodShort}</span>
       </div>
       <ul className="mt-2 divide-y divide-line">
         {rows.map((r) => {
@@ -424,12 +428,12 @@ function RevenueByRegion({
                 type="button"
                 aria-pressed={on}
                 onClick={() => setRegion(on ? "all" : r.id)}
-                className="group/r grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-x-4 rounded-md py-3.5 text-left transition-colors hover:bg-sunken/60 focus-visible:bg-sunken/60"
+                className="group/r grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-x-2.5 sm:gap-x-4 rounded-md py-3.5 text-left transition-colors hover:bg-sunken/60 focus-visible:bg-sunken/60"
               >
                 <span className="min-w-0">
-                  <span className="mb-2 flex items-baseline justify-between gap-3 text-[0.875rem] leading-[1.35]">
-                    <span className={cn("font-medium transition-colors", dim ? "text-muted" : "text-fg")}>{r.name}</span>
-                    <span className="tabular-nums font-semibold text-fg">{eur(r.revenue)}</span>
+                  <span className="mb-2 flex items-baseline justify-between gap-x-3 text-[0.875rem] leading-[1.35] max-sm:flex-wrap">
+                    <span className={cn("font-medium transition-colors", dim ? "text-muted" : "text-fg")}>{t.regions[r.id]}</span>
+                    <span className="whitespace-nowrap tabular-nums font-semibold text-fg">{eur(r.revenue)}</span>
                   </span>
                   <span className="block h-2.5 w-full">
                     <span
@@ -438,8 +442,8 @@ function RevenueByRegion({
                     />
                   </span>
                 </span>
-                <span className="w-12 text-right text-[0.875rem] leading-[1.35] tabular-nums text-fg2">{pct(r.share, 0)}</span>
-                <span className="w-[4.75rem] text-right text-[0.875rem] leading-[1.35]">
+                <span className="w-10 text-right text-[0.875rem] sm:w-12 leading-[1.35] tabular-nums text-fg2">{pct(r.share, 0)}</span>
+                <span className="w-[4.25rem] text-right text-[0.875rem] leading-[1.35] sm:w-[4.75rem]">
                   <Delta value={r.change} />
                 </span>
               </button>
@@ -448,7 +452,7 @@ function RevenueByRegion({
         })}
       </ul>
       <p className="mt-3 flex items-baseline justify-between border-t border-line pt-3 text-[0.8125rem]">
-        <span className="text-muted">All regions</span>
+        <span className="text-muted">{t.allRegions}</span>
         <span className="font-semibold tabular-nums text-fg">{eur(rows.reduce((s, r) => s + r.revenue, 0))}</span>
       </p>
     </ChartCard>
@@ -458,14 +462,16 @@ function RevenueByRegion({
 /* ── 03 Cost structure ──────────────────────────────────────────────────────── */
 
 function CostStructure({ cur, prev, compare, colors: c }: { cur: ReturnType<typeof sum>; prev: ReturnType<typeof sum>; compare: Compare; colors: ChartColors }) {
+  const t = useT(WORDS);
+  const { eur, pct, signedPct } = useFormat();
   const [active, setActive] = useState<number | null>(null);
-  const data = COSTS.map((k, i) => ({ id: k.id, name: k.name, value: cur[k.id], prev: prev[k.id], color: c.series[i] }));
+  const data = COSTS.map((k, i) => ({ id: k.id, name: t.costs[k.id], value: cur[k.id], prev: prev[k.id], color: c.series[i] }));
   const total = cur.costs;
 
   return (
-    <ChartCard index="03" title="Cost structure" subtitle="Operating costs by category">
+    <ChartCard index="03" title={t.costStructure} subtitle={t.costHint}>
       <div className="flex flex-col items-center gap-5 sm:flex-row xl:flex-col 2xl:flex-row">
-        <div className="relative aspect-square w-full max-w-[13rem] shrink-0" role="img" aria-label={`Operating costs ${eur(total)} split into ${data.map((d) => `${d.name} ${pct(d.value / total, 0)}`).join(", ")}`}>
+        <div className="relative aspect-square w-full max-w-[13rem] shrink-0" role="img" aria-label={`${t.opCosts} ${eur(total)}: ${data.map((d) => `${d.name} ${pct(d.value / total, 0)}`).join(", ")}`}>
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
@@ -493,7 +499,7 @@ function CostStructure({ cur, prev, compare, colors: c }: { cur: ReturnType<type
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
             {active === null ? (
               <>
-                <span className="text-[0.75rem] text-muted">Total</span>
+                <span className="text-[0.75rem] text-muted">{t.total}</span>
                 <span className="text-[1.375rem] font-semibold tracking-[-0.02em] text-fg">{eur(total)}</span>
                 <Delta value={total / prev.costs - 1} good="down" className="text-[0.75rem]" />
               </>
@@ -501,7 +507,7 @@ function CostStructure({ cur, prev, compare, colors: c }: { cur: ReturnType<type
               <>
                 <span className="max-w-[7rem] text-[0.75rem] leading-tight text-muted">{data[active].name}</span>
                 <span className="text-[1.375rem] font-semibold tracking-[-0.02em] text-fg">{eur(data[active].value)}</span>
-                <span className="text-[0.75rem] text-muted">{pct(data[active].value / total)} of total</span>
+                <span className="text-[0.75rem] text-muted">{t.ofTotal(pct(data[active].value / total))}</span>
               </>
             )}
           </div>
@@ -515,13 +521,13 @@ function CostStructure({ cur, prev, compare, colors: c }: { cur: ReturnType<type
                 onMouseLeave={() => setActive(null)}
                 onFocus={() => setActive(i)}
                 onBlur={() => setActive(null)}
-                className={cn("grid w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-md px-2 py-1.5 text-left transition-colors", active === i && "bg-sunken")}
-                aria-label={`${d.name}: ${eur(d.value)}, ${pct(d.value / total)} of operating costs, ${signedPct(d.value / d.prev - 1)} ${compare === "py" ? "vs previous year" : "vs previous period"}`}
+                className={cn("grid w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 rounded-md px-1.5 py-1.5 text-left transition-colors", active === i && "bg-sunken")}
+                aria-label={`${d.name}: ${eur(d.value)}, ${t.ofTotal(pct(d.value / total))}, ${signedPct(d.value / d.prev - 1)} ${compare === "py" ? t.vsYear : t.vsPeriod}`}
               >
                 <span className="size-2.5 rounded-[3px]" style={{ background: d.color }} />
                 <span className="truncate text-fg2">{d.name}</span>
                 <span className="tabular-nums text-muted">{pct(d.value / total, 0)}</span>
-                <span className="w-16 text-right font-medium tabular-nums text-fg">{eur(d.value)}</span>
+                <span className="w-[4.75rem] whitespace-nowrap text-right font-medium tabular-nums text-fg">{eur(d.value)}</span>
               </button>
             </li>
           ))}
@@ -534,15 +540,18 @@ function CostStructure({ cur, prev, compare, colors: c }: { cur: ReturnType<type
 /* ── 04 Profitability trend ─────────────────────────────────────────────────── */
 
 function Profitability({ months, granularity, region, colors: c }: { months: number[]; granularity: Granularity; region: RegionFilter; colors: ChartColors }) {
+  const t = useT(WORDS);
+  const lang = useLang();
+  const { pct, signedPts } = useFormat();
   const [view, setView] = useState<"chart" | "table">("chart");
   const rows = useMemo(
     () =>
-      buckets(months, granularity).map((b) => {
+      buckets(months, granularity, lang).map((b) => {
         const a = sum(b.months, { region });
         const p = sum(shift(b.months, -12), { region });
         return { label: b.label, long: b.long, gm: a.grossMargin, py: p.grossMargin, om: a.opMargin };
       }),
-    [months, granularity, region],
+    [months, granularity, region, lang],
   );
   const period = sum(months, { region });
   const avg = period.grossMargin;
@@ -551,36 +560,34 @@ function Profitability({ months, granularity, region, colors: c }: { months: num
   return (
     <ChartCard
       index="04"
-      title="Profitability trend"
+      title={t.profitability}
       subtitle={
-        <span>
-          Gross margin <span className="font-medium text-fg">{pct(avg)}</span> for the period · operating margin {pct(period.opMargin)}
-        </span>
+        t.forPeriod(pct(avg), pct(period.opMargin))
       }
       actions={<ViewSwitch value={view} onChange={setView} />}
       legend={
         view === "chart" && (
           <>
-            <LegendItem color={c.series[0]} label="Gross margin 2026" />
-            <LegendItem color={c.context} label="Previous year 2025" />
-            <LegendItem color={c.ref} label="Period average" kind="dash" />
+            <LegendItem color={c.series[0]} label={`${t.grossMargin} 2026`} />
+            <LegendItem color={c.context} label={`${t.previousYear} 2025`} />
+            <LegendItem color={c.ref} label={t.average} kind="dash" />
           </>
         )
       }
     >
       {view === "chart" ? (
-        <div className="h-full min-h-[15rem]" role="img" aria-label={`Gross margin by ${granularity}, ${periodLabel(months)}, against previous year. Use the table view for exact values.`}>
+        <div className="h-full min-h-[15rem]" role="img" aria-label={`${t.grossMargin}, ${periodLabel(months, lang)}. ${t.useTable}`}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={rows} margin={{ top: 6, right: 14, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke={c.grid} />
               <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: c.grid }} tick={axisTick(c)} tickMargin={8} interval="preserveStartEnd" minTickGap={6} />
-              <YAxis domain={axis.domain} ticks={axis.ticks} tickFormatter={(v: number) => `${(v * 100).toFixed(1)}%`} tickLine={false} axisLine={false} tick={axisTick(c)} width={48} />
+              <YAxis domain={axis.domain} ticks={axis.ticks} tickFormatter={(v: number) => pct(v)} tickLine={false} axisLine={false} tick={axisTick(c)} width={52} />
               <ReferenceLine
                 y={avg}
                 stroke={c.ref}
                 strokeWidth={1.5}
                 strokeDasharray="6 4"
-                label={{ value: `Avg ${pct(avg)}`, position: "insideTopRight", fill: c.fg2, fontSize: 11, fontFamily: "var(--font-sans)" }}
+                label={{ value: t.averageShort(pct(avg)), position: "insideTopRight", fill: c.fg2, fontSize: 11, fontFamily: "var(--font-sans)" }}
               />
               <Tooltip
                 cursor={{ stroke: c.axis, strokeWidth: 1 }}
@@ -591,13 +598,13 @@ function Profitability({ months, granularity, region, colors: c }: { months: num
                     <TooltipBox
                       title={r.long}
                       rows={[
-                        { key: "g", label: "Gross margin", value: pct(r.gm), color: c.series[0] },
-                        { key: "p", label: "Previous year", value: pct(r.py), color: c.context, strong: false },
-                        { key: "o", label: "Operating margin", value: pct(r.om), color: "transparent", strong: false },
+                        { key: "g", label: t.grossMargin, value: pct(r.gm), color: c.series[0] },
+                        { key: "p", label: t.previousYear, value: pct(r.py), color: c.context, strong: false },
+                        { key: "o", label: t.opMargin, value: pct(r.om), color: "transparent", strong: false },
                       ]}
                       note={
                         <span>
-                          <Delta value={r.gm - r.py} format={signedPts} /> vs previous year
+                          <Delta value={r.gm - r.py} format={signedPts} /> {t.vsYear}
                         </span>
                       }
                     />
@@ -619,13 +626,13 @@ function Profitability({ months, granularity, region, colors: c }: { months: num
         </div>
       ) : (
         <DataTable
-          caption="Gross margin by period"
+          caption={t.profitability}
           columns={[
-            { key: "p", label: "Period" },
-            { key: "g", label: "Gross margin", align: "right" },
-            { key: "py", label: "Previous year", align: "right" },
-            { key: "d", label: "Change", align: "right" },
-            { key: "o", label: "Operating margin", align: "right" },
+            { key: "p", label: t.period },
+            { key: "g", label: t.grossMargin, align: "right" },
+            { key: "py", label: t.previousYear, align: "right" },
+            { key: "d", label: t.change, align: "right" },
+            { key: "o", label: t.opMargin, align: "right" },
           ]}
           rows={rows.map((r) => ({ p: r.long, g: pct(r.gm), py: pct(r.py), d: <Delta value={r.gm - r.py} format={signedPts} />, o: pct(r.om) }))}
         />
@@ -639,6 +646,8 @@ function Profitability({ months, granularity, region, colors: c }: { months: num
 type SortKey = "name" | "revenue" | "costs" | "margin" | "growth";
 
 function OperationalTable({ months, cmpMonths, compare, region }: { months: number[]; cmpMonths: number[]; compare: Compare; region: RegionFilter }) {
+  const t = useT(WORDS);
+  const { eur, pct } = useFormat();
   const [sortKey, setSortKey] = useState<SortKey>("revenue");
   const [dir, setDir] = useState<"asc" | "desc">("desc");
   const [query, setQuery] = useState("");
@@ -650,11 +659,11 @@ function OperationalTable({ months, cmpMonths, compare, region }: { months: numb
       regions.map((r) => {
         const a = sum(months, { region: r, unit: u.id as UnitId });
         const p = sum(cmpMonths, { region: r, unit: u.id as UnitId });
-        const regionName = r === "all" ? "All regions" : REGIONS.find((x) => x.id === r)!.name;
-        return { key: `${u.id}-${r}`, name: u.name, region: regionName, revenue: a.revenue, costs: a.costs, margin: a.opMargin, growth: a.revenue / p.revenue - 1 };
+        const regionName = r === "all" ? t.allRegions : t.regions[r];
+        return { key: `${u.id}-${r}`, name: t.units[u.id], region: regionName, revenue: a.revenue, costs: a.costs, margin: a.opMargin, growth: a.revenue / p.revenue - 1 };
       }),
     );
-  }, [months, cmpMonths, region, split]);
+  }, [months, cmpMonths, region, split, t]);
 
   const q = query.trim().toLowerCase();
   const visible = rows
@@ -663,7 +672,7 @@ function OperationalTable({ months, cmpMonths, compare, region }: { months: numb
       const s = sortKey === "name" ? a.name.localeCompare(b.name) || a.region.localeCompare(b.region) : a[sortKey] - b[sortKey];
       return dir === "asc" ? s : -s;
     });
-  const total = visible.reduce((t, r) => ({ revenue: t.revenue + r.revenue, costs: t.costs + r.costs }), { revenue: 0, costs: 0 });
+  const total = visible.reduce((s, r) => ({ revenue: s.revenue + r.revenue, costs: s.costs + r.costs }), { revenue: 0, costs: 0 });
   const max = Math.max(...rows.map((r) => r.revenue));
 
   const sortBy = (k: SortKey) => {
@@ -689,27 +698,27 @@ function OperationalTable({ months, cmpMonths, compare, region }: { months: numb
   return (
     <ChartCard
       index="05"
-      title="Operational performance"
-      subtitle={`Business units · operating margin and revenue growth ${compare === "py" ? "vs previous year" : "vs previous period"}`}
+      title={t.operational}
+      subtitle={`${t.operationalHint} ${compare === "py" ? t.vsYear : t.vsPeriod}`}
       actions={
         <>
           <Segmented
             size="sm"
-            label="Rows"
+            label={t.rows}
             value={split}
             onChange={setSplit}
             options={[
-              { id: "unit", label: "By unit" },
-              { id: "unit-region", label: "Unit × region" },
+              { id: "unit", label: t.byUnit },
+              { id: "unit-region", label: t.byUnitRegion },
             ]}
           />
           <label className="relative w-full sm:w-auto">
-            <span className="sr-only">Filter rows</span>
+            <span className="sr-only">{t.filterRows}</span>
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter units or regions"
+              placeholder={t.filterPlaceholder}
               className="w-full rounded-lg border border-line bg-elevated py-1.5 pl-8 pr-3 sm:w-48 text-[0.8125rem] text-fg outline-none placeholder:text-subtle hover:border-line-strong focus-visible:border-fg/50"
             />
           </label>
@@ -718,21 +727,21 @@ function OperationalTable({ months, cmpMonths, compare, region }: { months: numb
     >
       <div className="thin-scroll overflow-x-auto">
         <table className="w-full min-w-[40rem] border-collapse text-[0.875rem]">
-          <caption className="sr-only">Operational performance by business unit</caption>
+          <caption className="sr-only">{t.operational}</caption>
           <thead className="border-b border-line text-[0.8125rem]">
             <tr>
-              <Th k="name">Business unit</Th>
+              <Th k="name">{t.unit}</Th>
               <Th k="revenue" right>
-                Revenue
+                {t.revenue}
               </Th>
               <Th k="costs" right>
-                Costs
+                {t.costsShort}
               </Th>
               <Th k="margin" right>
-                Op. margin
+                {t.opMarginShort}
               </Th>
               <Th k="growth" right>
-                Growth
+                {t.growth}
               </Th>
             </tr>
           </thead>
@@ -748,7 +757,7 @@ function OperationalTable({ months, cmpMonths, compare, region }: { months: numb
                     <span className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-sunken sm:block" aria-hidden>
                       <span className="block h-full rounded-full bg-[var(--viz-1)] transition-[width] duration-500" style={{ width: `${(r.revenue / max) * 100}%` }} />
                     </span>
-                    <span className="w-16 font-medium tabular-nums text-fg">{eur(r.revenue)}</span>
+                    <span className="w-[4.75rem] whitespace-nowrap font-medium tabular-nums text-fg">{eur(r.revenue)}</span>
                   </span>
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums text-fg2">{eur(r.costs)}</td>
@@ -761,7 +770,7 @@ function OperationalTable({ months, cmpMonths, compare, region }: { months: numb
             {!visible.length && (
               <tr>
                 <td colSpan={5} className="px-3 py-8 text-center text-muted">
-                  No business units match “{query}”.
+                  {t.noMatch(query)}
                 </td>
               </tr>
             )}
@@ -769,8 +778,8 @@ function OperationalTable({ months, cmpMonths, compare, region }: { months: numb
           {visible.length > 1 && (
             <tfoot className="border-t border-line-strong text-[0.875rem]">
               <tr>
-                <td className="px-3 py-3 font-semibold text-fg">Total{q ? " (filtered)" : ""}</td>
-                <td className="px-3 py-3 text-right font-semibold tabular-nums text-fg">{eur(total.revenue)}</td>
+                <td className="px-3 py-3 font-semibold text-fg">{t.total}{q ? ` (${t.filtered})` : ""}</td>
+                <td className="px-3 py-3 whitespace-nowrap text-right font-semibold tabular-nums text-fg">{eur(total.revenue)}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-fg2">{eur(total.costs)}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-fg2">{pct((total.revenue - total.costs) / total.revenue)}</td>
                 <td className="px-3 py-3" />

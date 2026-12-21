@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import { Code } from "@/components/ui/Code";
 import { FlowSteps } from "@/components/ui/FlowSteps";
+import Link from "@/i18n/Link";
+import { getT } from "@/i18n/server";
 import { slugify } from "@/lib/utils";
+
+const NOTE = { en: "Note", sl: "Opomba", ru: "Заметка" };
 
 function textOf(node: ReactNode): string {
   if (node == null || typeof node === "boolean") return "";
@@ -47,13 +51,21 @@ function FlowDiagram({ steps, caption, highlight }: { steps: string[]; caption?:
   );
 }
 
-function Callout({ title = "Note", children }: { title?: string; children?: ReactNode }) {
+function Callout({ title, children }: { title?: string; children?: ReactNode }) {
   return (
-    <aside className="my-8 rounded-2xl border border-line bg-elevated p-6 text-[0.98rem]">
-      <p className="mb-2 text-[0.875rem] font-semibold text-fg">{title}</p>
+    <aside className="my-8 rounded-2xl border border-accent/30 bg-accent-soft p-6 text-[0.98rem]">
+      <p className="mb-2 text-[0.875rem] font-semibold text-accent">{title ?? getT(NOTE)}</p>
       <div className="space-y-3 text-fg2">{children}</div>
     </aside>
   );
 }
 
-export const mdxComponents = { h2: H2, h3: H3, pre: Pre, FlowDiagram, Callout };
+/** Links inside the site stay in the language of the article. */
+const A = ({ href = "", children }: { href?: string; children?: ReactNode }) => <Link href={href}>{children}</Link>;
+
+/** The one sentence of a section worth remembering. Use sparingly: about one per section. */
+function Key({ children }: { children?: ReactNode }) {
+  return <span className="key">{children}</span>;
+}
+
+export const mdxComponents = { h2: H2, h3: H3, pre: Pre, a: A, FlowDiagram, Callout, Key };

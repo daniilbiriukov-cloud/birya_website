@@ -2,12 +2,18 @@
 
 import dynamic from "next/dynamic";
 import type { DemoId } from "@/data/projects";
+import { useT } from "@/i18n/client";
 
+const LOADING = { en: "Loading interactive demonstration…", sl: "Nalagam interaktivni prikaz …", ru: "Загружаю интерактивное демо…" };
 const Loading = () => (
   <div className="flex h-[28rem] items-center justify-center rounded-2xl border border-line bg-sunken/60 text-[0.8125rem] text-muted">
-    <span className="pulse-soft mr-2.5 size-1.5 rounded-full bg-fg/60" /> Loading interactive demonstration…
+    <span className="pulse-soft mr-2.5 size-1.5 rounded-full bg-fg/60" /> <LoadingText />
   </div>
 );
+
+function LoadingText() {
+  return useT(LOADING);
+}
 
 const ImportFramework = dynamic(() => import("@/components/diagrams/ImportFramework").then((m) => m.ImportFramework), { ssr: false, loading: Loading });
 const AssistantSim = dynamic(() => import("@/components/ai-demos/AssistantSim").then((m) => m.AssistantSim), { ssr: false, loading: Loading });

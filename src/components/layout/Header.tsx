@@ -172,11 +172,15 @@ export function Header() {
               <a href={`mailto:${site.email}`} className="text-fg">
                 {site.email}
               </a>
-              {activeSocials().map((s) => (
-                <a key={s.label} href={s.href} target="_blank" rel="noreferrer">
-                  {s.label} ↗
-                </a>
-              ))}
+              {activeSocials().length > 0 && (
+                <div className="flex w-full gap-6 border-t border-line pt-4">
+                  {activeSocials().map((s) => (
+                    <a key={s.label} href={s.href} target="_blank" rel="noreferrer" className="text-fg2">
+                      {s.label} ↗
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           </motion.div>
         )}

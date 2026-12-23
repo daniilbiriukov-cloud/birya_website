@@ -63,7 +63,7 @@ The rate limiter is in-memory (per server instance). For high traffic, swap it f
 | What | Where |
 | --- | --- |
 | Founder portrait | `public/images/daniil-biriukov.jpg`, set in `site.founder` in `src/data/site.ts`. |
-| LinkedIn / GitHub URLs | `site.socials` in `src/data/site.ts`. Empty entries are hidden, so no dead links appear. |
+| LinkedIn / Telegram / GitHub URLs | `site.socials` in `src/data/site.ts`. Empty entries are hidden, so no dead links appear. |
 | Email address | `site.email` — `hello@birya.dev` is a proposed placeholder. |
 | Site URL | `NEXT_PUBLIC_SITE_URL` (metadata, sitemap, Open Graph). |
 
@@ -93,7 +93,7 @@ src/data/
   site.ts           headline, intro, e-mail, socials, portrait, menu names
   solutions.ts      the six capabilities
   projects.ts       six case studies: problem, solution, architecture, code, value
-  technologies.ts   technologies with honest practice levels
+  technologies.ts   tools shown on the About page
   process.ts        how we work + principles
   about.ts          biography, timeline, education, expertise
   photos.ts         pictures: which one goes where, alt text
@@ -195,7 +195,6 @@ The hero intro is pure CSS. Scroll reveals are CSS transitions started by one sh
 - All six case studies are labelled **CONCEPT / INDEPENDENT PROTOTYPE**; no clients, results, deployments or performance figures are claimed. Business value is described qualitatively, with "what we would measure".
 - Every demo is labelled as simulated and runs on fictional sample data ("Arden Industrial", "Arden Group", "Meridian Group"). No employer data is used.
 - The AI assistant is a deterministic router with Business Central–shaped responses — it shows concise execution logs, not private model reasoning, and write actions stop at an approval gate.
-- Technology levels ("Applied professionally / Working knowledge / R&D") describe the founder's practice, not BIRYA production delivery. Adjust them in `src/data/technologies.ts`.
 
 ---
 

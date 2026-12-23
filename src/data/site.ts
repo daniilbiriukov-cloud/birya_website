@@ -18,7 +18,8 @@ export const site = {
   },
   /** Add profile URLs to show them in the header menu, contact section and footer. Empty entries are hidden. */
   socials: [
-    { label: "LinkedIn", href: "" },
+    { label: "LinkedIn", href: "https://www.linkedin.com/in/biryukovdl" },
+    { label: "Telegram", href: "https://t.me/dbirya" },
     { label: "GitHub", href: "" },
   ] as Array<{ label: string; href: string }>,
 } as const;

@@ -9,9 +9,9 @@ import Link from "@/i18n/Link";
 import { BackToTop } from "./BackToTop";
 
 const TEXT = {
-  en: { line: "Independent thinking. Connected systems. Intelligent engineering.", pages: "Pages", more: "More", brand: "Brand identity", where: "Where", rights: "All rights reserved." },
-  sl: { line: "Neodvisno razmišljanje. Povezani sistemi. Pameten inženiring.", pages: "Strani", more: "Več", brand: "Celostna podoba", where: "Kje", rights: "Vse pravice pridržane." },
-  ru: { line: "Независимое мышление. Связанные системы. Умная инженерия.", pages: "Страницы", more: "Ещё", brand: "Фирменный стиль", where: "Где", rights: "Все права защищены." },
+  en: { line: "Independent thinking. Connected systems. Intelligent engineering.", pages: "Pages", more: "More", brand: "Brand identity", where: "Connect", rights: "All rights reserved." },
+  sl: { line: "Neodvisno razmišljanje. Povezani sistemi. Pameten inženiring.", pages: "Strani", more: "Več", brand: "Celostna podoba", where: "Povežimo se", rights: "Vse pravice pridržane." },
+  ru: { line: "Независимое мышление. Связанные системы. Умная инженерия.", pages: "Страницы", more: "Ещё", brand: "Фирменный стиль", where: "На связи", rights: "Все права защищены." },
 };
 
 export function Footer() {

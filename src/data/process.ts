@@ -31,19 +31,19 @@ export const processSteps: Localized<Array<{ title: string; text: string; output
 const principlePhotos: PhotoId[] = ["network", "gears", "switches"];
 const principleTexts: Localized<Array<{ title: string; text: string }>> = {
   en: [
-    { title: "Think in systems", text: "Every request sits inside a landscape of data, people and software. We understand the whole before changing a part." },
-    { title: "Engineer with purpose", text: "Technology is only valuable when it solves something. Every component has to earn its place." },
-    { title: "Automate intelligently", text: "Automate the repetitive, keep people on the judgement calls, and make every automated decision explainable." },
+    { title: "We look at the whole picture", text: "Before we change anything, we find out what it touches: which programs, which data, which people. So fixing one thing doesn’t break another." },
+    { title: "We build only what you need", text: "Technology should solve a real problem. If a simple fix is enough, we don’t build a big system." },
+    { title: "Routine for machines, decisions for people", text: "The program copies, checks and sorts. The important decisions stay with you, and you can always see why the system did what it did." },
   ],
   sl: [
-    { title: "Misliti v sistemih", text: "Vsaka zahteva je del okolja iz podatkov, ljudi in programov. Najprej razumemo celoto, šele nato spremenimo del." },
-    { title: "Graditi z namenom", text: "Tehnologija ima vrednost le, kadar nekaj reši. Vsak sestavni del si mora svoje mesto zaslužiti." },
-    { title: "Avtomatizirati s premislekom", text: "Ponavljajoče se delo avtomatiziramo, presojo pustimo ljudem in vsako samodejno odločitev znamo pojasniti." },
+    { title: "Pogledamo celotno sliko", text: "Preden karkoli spremenimo, ugotovimo, na kaj vse to vpliva: na katere programe, podatke in ljudi. Tako popravilo na enem mestu ne pokvari drugega." },
+    { title: "Naredimo samo, kar potrebujete", text: "Tehnologija mora rešiti resničen problem. Če zadostuje preprost popravek, ne gradimo velikega sistema." },
+    { title: "Rutina strojem, odločitve ljudem", text: "Program prepisuje, preverja in razvršča. Pomembne odločitve ostanejo vam, vedno pa lahko vidite, zakaj je sistem nekaj naredil." },
   ],
   ru: [
-    { title: "Мыслить системами", text: "Любая задача живёт среди данных, людей и программ. Сначала мы понимаем целое, и только потом меняем часть." },
-    { title: "Строить со смыслом", text: "Технология ценна, только когда что-то решает. Каждая деталь должна заслужить своё место." },
-    { title: "Автоматизировать с умом", text: "Повторяющееся автоматизируем, решения оставляем людям, а каждое автоматическое решение можем объяснить." },
+    { title: "Смотрим на картину целиком", text: "Прежде чем что-то менять, выясняем, что это затронет: какие программы, какие данные, каких людей. Тогда, починив одно, мы не сломаем другое." },
+    { title: "Делаем только то, что нужно", text: "Технология должна решать реальную проблему. Если хватает простого решения, мы не строим большую систему." },
+    { title: "Рутину машинам, решения людям", text: "Программа переносит, проверяет и сортирует. Важные решения остаются за вами, и всегда видно, почему система поступила именно так." },
   ],
 };
 export const getPrinciples = (lang: keyof typeof principleTexts) => principleTexts[lang].map((p, i) => ({ ...p, photo: principlePhotos[i] }));
